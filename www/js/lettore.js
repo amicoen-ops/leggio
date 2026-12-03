@@ -20,6 +20,7 @@ import { Correttore } from "./intonazione.js";
 const BLOCCO_SCRIPT = 4096;   // campioni per chiamata del ScriptProcessor
 const MARGINE_SVEGLIA = 0.005; // s dopo l'evento, per il timer
 const DURATA_CLIC = 0.05;      // s di ogni click del conteggio
+const LATENZA_NOMINALE = 0.3;  // s, tetto finché il worklet non dice il suo ritardo
 
 const TRACCE_VECCHIE = [
   { id: "base", file: "base.mp3", volume: 1.0 },
@@ -53,8 +54,11 @@ export async function creaCorrettore(ctx) {
       return {
         nodo, tipo: "worklet",
         imposta(pitch) { ritardo = null; dal = ctx.currentTime; nodo.port.postMessage({ pitch }); },
-        // finché il worklet non ha detto il suo ritardo: tutto il tempo dall'ultimo imposta
-        get latenza() { return ritardo === null ? ctx.currentTime - dal : ritardo / ctx.sampleRate; },
+        // finché il worklet non ha detto il suo ritardo: il tempo dall'ultimo imposta, ma al
+        // massimo il nominale (da fermo il worklet non manda niente e il tempo crescerebbe)
+        get latenza() {
+          return ritardo === null ? Math.min(ctx.currentTime - dal, LATENZA_NOMINALE) : ritardo / ctx.sampleRate;
+        },
       };
     } catch { /* si passa al ScriptProcessor */ }
   }

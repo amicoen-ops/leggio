@@ -127,3 +127,23 @@ test("puntiUkulele: pallini, corde vuote e mute", () => {
   assert.equal(alto.primo, 5);
   assert.deepEqual(alto.pallini.map((x) => x.tasto), [3, 3, 3, 1]);
 });
+
+test("pianoConteggio con il loop A–B: non si esce dal loop", () => {
+  const ritmo = { bpm: 120, metro: 4, beats: [], downbeats: [0, 2, 4, 6, 8, 10] };
+  const circa = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+  // fermo poco prima di B: il downbeat dopo (6) è oltre B, si conta verso il primo downbeat da A
+  const p = pianoConteggio(ritmo, 5.5, 1, 0, 0, { a: 2.3, b: 5.8 });
+  assert.equal(p.partenza, 4);
+  circa(p.avvio, 0.1 + 2);
+  // dentro il loop con un downbeat prima di B: come senza loop
+  assert.equal(pianoConteggio(ritmo, 2.5, 1, 0, 0, { a: 2.3, b: 5.8 }).partenza, 4);
+  // prima di A: si parte dal loop
+  assert.equal(pianoConteggio(ritmo, 0.5, 1, 0, 0, { a: 2.3, b: 5.8 }).partenza, 4);
+  // nessun downbeat dentro A–B: si conta verso A, con i click a 60/bpm prima di A
+  const corto = pianoConteggio(ritmo, 3, 1, 0, 0, { a: 4.5, b: 5.5 });
+  assert.equal(corto.partenza, 4.5);
+  assert.equal(corto.clic.length, 4);
+  circa(corto.avvio - corto.clic[3].quando, 0.5);
+  // senza loop resta il comportamento di prima
+  assert.equal(pianoConteggio(ritmo, 5.5, 1, 0, 0, null).partenza, 6);
+});

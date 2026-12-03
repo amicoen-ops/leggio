@@ -5,7 +5,7 @@
 // tablet lavora sul thread principale, quindi niente lavoro pesante per fotogramma).
 import * as api from "./api.js";
 import { Lettore, tracceDaCanzone } from "./lettore.js";
-import { indiceRiga, indiceParola, passoVelocita, battiteConteggio, prossimoDownbeat } from "./tempo.js";
+import { indiceRiga, indiceParola, passoVelocita, prossimoDownbeat } from "./tempo.js";
 import { creaMixer } from "./mixer.js";
 import { diagrammaUkulele } from "./ukulele-svg.js";
 import { creaSchermoAcceso } from "./schermo.js";
@@ -55,13 +55,28 @@ export function testoTempo(s) {
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
 }
 
+// Punto di partenza del conteggio: il primo downbeat da t. Con il loop A–B attivo
+// la partenza resta dentro A–B: se il downbeat cade fuori, il primo da A; se dentro
+// A–B non c'è nessun downbeat, A stesso.
+function partenzaConteggio(downbeats, t, loop) {
+  const d = prossimoDownbeat(downbeats, t);
+  if (!loop || (t >= loop.a && d < loop.b)) return d;
+  const da = prossimoDownbeat(downbeats, loop.a);
+  return da < loop.b ? da : loop.a;
+}
+
 // Conteggio d'attacco in tempo del contesto audio. `ora` = ctx.currentTime,
-// v = velocità, latenza = ritardo dell'uscita (i click si sentono insieme all'audio).
+// v = velocità, latenza = ritardo dell'uscita (i click si sentono insieme all'audio),
+// loop = { a, b } o null. I click sono `metro` tempi, l'ultimo 60/bpm prima della partenza.
 // -> { partenza (s della canzone), clic: [{ quando, forte }], avvio (istante del contesto) } o null.
-export function pianoConteggio(ritmo, t, v, ora, latenza = 0) {
-  const battute = battiteConteggio(ritmo, t);
-  if (!battute.length) return null;
-  const partenza = prossimoDownbeat(ritmo.downbeats, t);
+export function pianoConteggio(ritmo, t, v, ora, latenza = 0, loop = null) {
+  const bpm = ritmo && ritmo.bpm;
+  if (!(bpm > 0)) return null;
+  const n = ritmo.metro > 0 ? ritmo.metro : 4;
+  const passo = 60 / bpm;
+  const partenza = partenzaConteggio(ritmo.downbeats, t, loop);
+  const battute = [];
+  for (let i = n; i >= 1; i--) battute.push(partenza - i * passo);
   const t0 = ora + ANTICIPO_CONTEGGIO, c0 = battute[0];
   return {
     partenza,
@@ -107,6 +122,7 @@ export function mostraSuona(contenitore, id) {
   let mixer = null;
   let puntoA = null;
   let raf = 0;
+  let erroreAudio = false;
 
   const lettore = new Lettore();
   const schermo = creaSchermoAcceso();
@@ -293,9 +309,13 @@ export function mostraSuona(contenitore, id) {
       const v = await api.vista(id, strumento, doremi);
       if (!vivo || n !== richiestaVista) return;
       vista = v;
+      if (!erroreAudio) avviso.hidden = true; // l'errore dell'audio resta visibile
       disegnaTesto();
     } catch (e) {
-      if (vivo && n === richiestaVista) mostraErrore(e);
+      if (vivo && n === richiestaVista) {
+        mostraErrore(e);
+        if (!vista) stato.textContent = "";
+      }
     }
   }
 
@@ -362,7 +382,8 @@ export function mostraSuona(contenitore, id) {
       if (!vivo || lettore.inRiproduzione) return;
       let t = lettore.tempo;
       if (t >= durata() - 0.05) t = 0;
-      const piano = pianoConteggio(song.ritmo, t, lettore.velocitaAttuale, ctx.currentTime, lettore.latenzaUscita);
+      const piano = pianoConteggio(song.ritmo, t, lettore.velocitaAttuale, ctx.currentTime,
+        lettore.latenzaUscita, lettore.loopAttuale);
       if (piano && piano.partenza < durata()) {
         lettore.vaiA(piano.partenza);
         for (const c of piano.clic) lettore.clic(c.quando, c.forte);
@@ -382,23 +403,26 @@ export function mostraSuona(contenitore, id) {
   tIndietro.addEventListener("click", () => { lettore.annullaClic(); lettore.salta(-SALTO); });
   tAvanti.addEventListener("click", () => { lettore.annullaClic(); lettore.salta(SALTO); });
   const cambiaVelocita = (delta) => {
+    lettore.annullaClic();
     lettore.velocita(passoVelocita(lettore.velocitaAttuale, delta));
     aggiornaVelocita();
   };
   tPiano.addEventListener("click", () => cambiaVelocita(-1));
   tVeloce.addEventListener("click", () => cambiaVelocita(1));
   tA.addEventListener("click", () => {
-    if (lettore.loopAttuale) lettore.togliLoop();
+    if (lettore.loopAttuale) { lettore.annullaClic(); lettore.togliLoop(); }
     puntoA = lettore.tempo;
     aggiornaLoop();
   });
   tB.addEventListener("click", () => {
     const t = lettore.tempo;
     if (puntoA === null || t <= puntoA + 0.5) return;
+    lettore.annullaClic();
     lettore.loop(puntoA, t);
     aggiornaLoop();
   });
   tX.addEventListener("click", () => {
+    lettore.annullaClic();
     lettore.togliLoop();
     puntoA = null;
     aggiornaLoop();
@@ -486,6 +510,7 @@ export function mostraSuona(contenitore, id) {
       aggiornaVelocita();
     } catch (e) {
       if (vivo) {
+        erroreAudio = true;
         mostraErrore(e);
         if (!vista) stato.textContent = "";
       }

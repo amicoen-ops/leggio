@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Lettore, tracceDaCanzone } from "../js/lettore.js";
+import { Lettore, tracceDaCanzone, creaCorrettore } from "../js/lettore.js";
 import { Correttore } from "../js/intonazione.js";
 import { urlFile } from "../js/api.js";
 
@@ -432,4 +432,29 @@ test("chiudi: ferma tutto, scollega i nodi, lascia i buffer e chiude il contesto
   l.play();
   assert.equal(l.inRiproduzione, false);
   await l.chiudi();
+});
+
+test("AudioWorklet: finché non dice il suo ritardo la latenza resta piccola", async () => {
+  const inviati = [];
+  globalThis.AudioWorkletNode = class {
+    constructor() { this.port = { onmessage: null, postMessage: (m) => inviati.push(m) }; }
+    connect() {}
+    disconnect() {}
+  };
+  try {
+    const ctx = { currentTime: 0, sampleRate: 44100, audioWorklet: { addModule: async () => {} } };
+    const c = await creaCorrettore(ctx);
+    assert.equal(c.tipo, "worklet");
+    c.imposta(1 / 0.7);
+    ctx.currentTime = 0.1;
+    circa(c.latenza, 0.1);
+    // 10 s fermi a 70%: il worklet non manda niente, la latenza non cresce oltre il nominale
+    ctx.currentTime = 10;
+    assert.ok(c.latenza <= 0.3, `latenza ${c.latenza}`);
+    // quando il worklet la dice, vale quella
+    c.nodo.port.onmessage({ data: { ritardo: 4410 } });
+    circa(c.latenza, 0.1);
+  } finally {
+    delete globalThis.AudioWorkletNode;
+  }
 });

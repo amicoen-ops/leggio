@@ -46,9 +46,14 @@ def _nome_sicuro(nome_originale: str) -> str:
     """Nome del file caricato dentro la cartella: niente percorsi, estensione conservata."""
     nome = Path(nome_originale.replace("\\", "/")).name
     nome = re.sub(r"[^\w. -]", "_", nome).strip(". ") or "caricato"
-    if nome in ("lavoro.json", "song.json"):
-        nome = "_" + nome
     return nome
+
+
+def _svuota(cartella: Path) -> None:
+    """Toglie tutto tranne lavoro.json."""
+    for f in cartella.iterdir():
+        if f.name != "lavoro.json":
+            shutil.rmtree(f) if f.is_dir() else f.unlink(missing_ok=True)
 
 
 class Coda:
@@ -83,6 +88,7 @@ class Coda:
                 continue
             lavoro = self._leggi(sotto)
             if lavoro and lavoro.stato in ("in_coda", "in_corso"):
+                _svuota(sotto)
                 lavoro.stato, lavoro.messaggio = "errore", MSG_INTERROTTO
                 self._scrivi(lavoro)
 
@@ -92,7 +98,8 @@ class Coda:
         id = crea_id(nome_originale)
         cartella = self.cartella / id
         cartella.mkdir(parents=True)
-        sorgente = cartella / _nome_sicuro(nome_originale)
+        (cartella / ".caricato").mkdir()  # sottocartella: il motore non produce mai questo nome
+        sorgente = cartella / ".caricato" / _nome_sicuro(nome_originale)
         shutil.move(str(file_caricato), sorgente)
         lavoro = Lavoro(id, _titolo(nome_originale))
         with self._lock:
@@ -161,14 +168,12 @@ class Coda:
             _log.exception("Elaborazione fallita: %s", id)
             messaggio = f"Errore imprevisto: {e}"
         else:
-            sorgente.unlink(missing_ok=True)  # la copia 'originale' l'ha fatta il motore
+            shutil.rmtree(sorgente.parent, ignore_errors=True)  # la copia 'originale' l'ha fatta il motore
             with self._lock:
                 lavoro.stato, lavoro.avanzamento = "pronta", 1.0
                 self._scrivi(lavoro)
             return
         with self._lock:
-            for f in cartella.iterdir():  # resta solo lavoro.json
-                if f.name != "lavoro.json":
-                    shutil.rmtree(f) if f.is_dir() else f.unlink(missing_ok=True)
+            _svuota(cartella)
             lavoro.stato, lavoro.messaggio = "errore", messaggio
             self._scrivi(lavoro)

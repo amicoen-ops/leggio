@@ -125,12 +125,14 @@ def test_riavvio_marca_interrotto(tmp_path):
     for id, stato in [("a-111111", "in_corso"), ("b-222222", "in_coda")]:
         d = tmp_path / id
         d.mkdir()
+        (d / "parziale.mp3").write_bytes(b"x")
         (d / "lavoro.json").write_text(json.dumps(
             {"id": id, "titolo": id, "stato": stato, "passo": "x", "avanzamento": 0.3,
              "messaggio": ""}), encoding="utf-8")
     c = _app(tmp_path, Finto())
     lavori = {l["id"]: l for l in c.get("/api/lavori").json()}
     assert {l["stato"] for l in lavori.values()} == {"errore"}
+    assert [p.name for p in (tmp_path / "a-111111").iterdir()] == ["lavoro.json"]
     assert lavori["a-111111"]["messaggio"] == "Elaborazione interrotta, ricaricala"
     # una canzone gia' pronta non viene toccata
     assert c.delete("/api/lavori/a-111111").status_code == 204
@@ -164,3 +166,22 @@ def test_slug_id(tmp_path):
     lungo = _carica(c, "a" * 100 + ".mp3").json()["id"]
     assert re.fullmatch(r"a{40}-[0-9a-f]{6}", lungo)
     assert re.fullmatch(r"canzone-[0-9a-f]{6}", _carica(c, "???.mp3").json()["id"])
+
+
+def test_caricato_con_nome_del_motore(tmp_path):
+    """Un upload chiamato base.mp3 non deve toccare i file prodotti dal motore."""
+    visto = {}
+
+    def elabora(sorgente, cartella, opzioni, progresso):
+        visto["titolo"] = sorgente.stem
+        (cartella / "base.mp3").write_bytes(b"generato")
+        (cartella / "originale.mp3").write_bytes(b"copia")
+        salva_json(_song(cartella.name), cartella / "song.json")
+
+    c = _app(tmp_path, elabora)
+    l = _carica(c, "base.mp3").json()
+    _aspetta(c, l["id"], "pronta")
+    assert visto["titolo"] == "base"
+    assert (tmp_path / l["id"] / "base.mp3").read_bytes() == b"generato"
+    assert (tmp_path / l["id"] / "originale.mp3").read_bytes() == b"copia"
+    assert not (tmp_path / l["id"] / ".caricato").exists()

@@ -46,3 +46,14 @@ def test_notaq_legata_predefinita_e_retrocompatibile():
     n = NotaQ(69, 1, 6, 2, legata=True)
     assert NotaQ.from_dict(n.to_dict()) == n
     assert NotaQ.from_dict({"midi": 69, "battuta": 1, "pos": 0, "durata": 2}).legata is False
+
+
+def test_fonte_testo_predefinita_e_retrocompatibile():
+    s = esempio_song()
+    assert s.fonte_testo == "voce"
+    d = s.to_dict()
+    assert d["fonte_testo"] == "voce"
+    del d["fonte_testo"]
+    assert Song.from_dict(d).fonte_testo == "voce"
+    s.fonte_testo = "lrclib"
+    assert Song.from_dict(s.to_dict()) == s

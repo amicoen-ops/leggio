@@ -328,3 +328,29 @@ Nessuna parola, prima e dopo, nei tratti di 4 s o piu' senza note della melodia.
 Costo: con molti tratti brevi il testo e' 2-4 volte piu' lento (ogni tratto occupa una finestra di 30 s). Unendo i buchi fino a 2,5 s Venus scende a 67-78 s ma perde le ripetizioni finali (173 parole); 1,5 e 2 s danno 165 parole: si resta a 1 s.
 Restano: parole sbagliate dove Whisper capisce male (Venus «Armjör vínus», Heart of Glass «What's ... and it was a guest»), vocalizzi trascritti come «mhm» o «oh» (Heart of Glass 143-160 s), testo diverso da un'esecuzione all'altra nei segmenti decodificati a temperatura alta.
 
+
+## Testi sincronizzati da LRCLIB (Task 10, 2026-12-03)
+
+Prova vera su 6 canzoni: tag del file → `testo_online.cerca_testo` (lrclib.net) → `testo_online.allinea_testo` sulla voce separata (Venus RoFormer; le altre htdemucs, qualità «veloce»). Nessun testo è copiato qui né nel repository (i file `testo.lrc` restano nella cartella della canzone, sul PC).
+
+Prima versione (come da piano: allineamento intero + scarto mediano globale + soglie 3 s / 5 s) e cosa non andava:
+- **Venus**: stable-ts sulla canzone intera perde il filo dopo l'ottava riga e schiaccia le 40 righe successive in pochi secondi (scarti da -1 a -84 s rispetto ai tempi LRC, che invece sono giusti: le prime 8 righe coincidono entro 0,7 s). Risultato: scartato e ricaduta su Whisper.
+- **Heart of Glass**: allineamento buono, ma la versione su LRCLIB (250 s) ha intro e intermezzo diversi: scarto -9 s costante fino all'intermezzo, poi +5/+11 s. Lo scarto mediano globale (-8,7 s) superava i 5 s: scartato anche lui, a torto.
+
+Correzioni (descritte in `docs/funzioni/motore.md`): ancore = tratti di almeno 3 righe con scarto quasi costante (entro 15 s); le altre righe si riallineano una a una nella loro finestra (tempo LRC + scarto locale ± 2 s) e si tengono solo con probabilità media delle parole >= 0,45, altrimenti tempi LRC; testo scartato se meno di metà delle righe è verificata. La lingua, che stable-ts vuole esplicita, si riconosce dai tratti cantati. Misura che ha fissato la soglia di probabilità (Venus, riga per riga nella finestra LRC): riga giusta trovata 0,6-0,9, riga giusta non trovata (inizio sul bordo della finestra) 0,0-0,25, riga di un altro punto della canzone nella stessa finestra 0,0-0,41.
+
+| Canzone | Trovato | Sincr. | Durata file / LRCLIB | Righe | Allineamento intero: righe entro 3 s dallo scarto mediano | Ancore / riallineate / tempi LRC / tolte | Scarto finale mediano (righe verificate) | Scarto finale max (valore assoluto) | Esito | Allineamento |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Venus | sì (get) | sì | 215,6 / 218 s | 51 | 6/51 | 8 / 29 / 11 / 3 | +0,42 s | 1,63 s | LRCLIB | 338 s |
+| Heart of Glass | sì (get) | sì | 247,8 / 250 s | 36 | 22/36 | 29 / 3 / 4 / 0 | -8,89 s (versione diversa: -9 s, dopo l'intermezzo +7 s) | 10,98 s (idem) | LRCLIB | 166 s |
+| Call Me | sì (get) | sì | 211,5 / 212 s | 43 | 29/43 | 28 / 3 / 12 / 0 | +0,32 s | 1,09 s | LRCLIB | 159 s |
+| Da zero a cento | sì (get) | sì | 206,2 / 206 s | 58 | 57/58 | 56 / 0 / 2 / 0 | -0,07 s | 0,99 s | LRCLIB | 138 s |
+| Dove e quando | sì (get col primo artista, 3 richieste) | sì | 190,4 / 190 s | 44 | 44/44 | 43 / 0 / 1 / 0 | 0,00 s | 1,00 s | LRCLIB | 105 s |
+| Imagination | sì (get) | sì | 185,9 / 186 s | 30 | 25/30 | 25 / 0 / 0 / 5 | +0,10 s | 0,83 s | LRCLIB | 59 s |
+
+- Ricadute su Whisper: nessuna. Lingua riconosciuta giusta in tutti i casi (en 0,94-0,98; it 0,92-1,00).
+- «Tolte»: righe del file LRC oltre la fine dell'audio (Venus e Imagination: righe finali datate dopo la fine del brano).
+- Le righe «tempi LRC» di Call Me (12) sono tutte dopo l'intermezzo, dove la voce separata con htdemucs è debole: messe sui tempi LRC + 0,3 s.
+- Testo sbagliato (LRC di Heart of Glass sulla voce di Venus): 0 righe verificate su 36, scartato → Whisper. Corretto.
+- Tempi misurati con la separazione di altre canzoni in corso sugli stessi 4 core: sono pessimisti. Il riallineamento riga per riga costa circa 2 s a riga; Venus (43 righe da cercare) è il caso peggiore.
+- Comando completo (`python -m leggio elabora da_zero_a_cento.mp3 --veloce`): 4:51, «Testo: LRCLIB (sincronizzato)», 373 parole, titolo e artista dai tag.

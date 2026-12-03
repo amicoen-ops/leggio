@@ -119,6 +119,7 @@ class Song:
     righe: list[Riga]
     note: list[Nota]
     griglia: int
+    fonte_testo: str = "voce"  # "incollato" | "lrclib" | "voce" (trascritto da Whisper)
 
     def to_dict(self) -> dict:
         return {
@@ -134,6 +135,7 @@ class Song:
             "righe": [r.to_dict() for r in self.righe],
             "note": [n.to_dict() for n in self.note],
             "griglia": self.griglia,
+            "fonte_testo": self.fonte_testo,
         }
 
     @classmethod
@@ -147,6 +149,7 @@ class Song:
             [Riga.from_dict(r) for r in d["righe"]],
             [Nota.from_dict(n) for n in d["note"]],
             d["griglia"],
+            d.get("fonte_testo", "voce"),
         )
 
 

@@ -11,6 +11,13 @@ def _minuti(s: float) -> str:
     return f"{int(s // 60)}:{int(s % 60):02d}"
 
 
+def _fonte(song, cartella: Path) -> str:
+    if song.fonte_testo == "lrclib":
+        sincronizzato = (cartella / "testo.lrc").exists()
+        return f"LRCLIB ({'sincronizzato' if sincronizzato else 'non sincronizzato'})"
+    return {"incollato": "incollato"}.get(song.fonte_testo, "dalla voce")
+
+
 def _elabora(args) -> int:
     from .pipeline import Opzioni, elabora
 
@@ -20,7 +27,8 @@ def _elabora(args) -> int:
         print(f"Non riesco a leggere il file di testo {args.testo}: {e.strerror or e}", file=sys.stderr)
         return 2
     opzioni = Opzioni(qualita="veloce" if args.veloce else "alta", lingua=args.lingua,
-                      testo_incollato=testo, griglia=args.griglia)
+                      testo_incollato=testo, griglia=args.griglia,
+                      testo_online=not args.senza_internet)
     tempi: dict[str, float] = {}
     stato = {"msg": None, "t": time.monotonic(), "ultimo": 0}
 
@@ -50,6 +58,7 @@ def _elabora(args) -> int:
     print(f"Tonalità: {song.tonalita}")
     print(f"Tempo: {song.ritmo.bpm:.0f} BPM, {song.ritmo.metro} battiti per battuta")
     print(f"Accordi: {len(song.accordi)}")
+    print(f"Testo: {_fonte(song, Path(args.out))}")
     print(f"Righe: {len(song.righe)}")
     print(f"Note: {len(song.note)}")
     print("Tempo impiegato:")
@@ -69,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--veloce", action="store_true", help="separazione più rapida, meno precisa")
     e.add_argument("--lingua", default=None, help="lingua del testo (es. it); predefinita: automatica")
     e.add_argument("--testo", default=None, help="file di testo con le parole da allineare")
+    e.add_argument("--senza-internet", action="store_true",
+                   help="non cercare il testo online (LRCLIB): lo ricava dalla voce")
     e.add_argument("--griglia", type=int, choices=[8, 16], default=8, help="unità per battuta in 4/4 (8 o 16)")
     e.set_defaults(funzione=_elabora)
     args = p.parse_args(argv)

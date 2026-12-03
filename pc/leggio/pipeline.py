@@ -1,17 +1,21 @@
 """Pipeline completa: da un file audio alla cartella della canzone."""
+import logging
 import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import accordi, aggancio, audio, melodia, modello, ritmo, separazione, spartito, testo, tonalita
+from . import (accordi, aggancio, audio, melodia, modello, ritmo, separazione, spartito, testo,
+               testo_online, tonalita)
 from .modello import Song
 
 # passi e pesi d'avanzamento (somma 100)
 PASSI = [("Preparo l'audio", 2), ("Separo la voce", 50), ("Cerco il tempo", 5),
          ("Riconosco gli accordi", 8), ("Trascrivo il testo", 20),
          ("Leggo la melodia", 12), ("Scrivo lo spartito", 3)]
+
+_log = logging.getLogger("leggio.pipeline")
 
 
 @dataclass
@@ -21,6 +25,29 @@ class Opzioni:
     testo_incollato: str | None = None
     griglia: int = 8
     modello_testo: str = "large-v3-turbo"
+    testo_online: bool = True  # cerca il testo su LRCLIB (manda solo titolo, artista, durata)
+
+
+def _testo_da_lrclib(voce_wav: Path, cartella: Path, titolo: str | None, artista: str | None,
+                     durata: float, opzioni: Opzioni):
+    """Testo da LRCLIB allineato alla voce: (parole, a_capo) oppure None se non
+    trovato o se non corrisponde al canto. Il testo trovato resta nella cartella
+    (testo.lrc, o testo.txt se non sincronizzato)."""
+    trovato = testo_online.cerca_testo(titolo, artista, durata)
+    if trovato is None:
+        return None
+    nome, altro = ("testo.lrc", "testo.txt") if trovato.tempi else ("testo.txt", "testo.lrc")
+    (cartella / nome).write_text(testo_online.scrivi_lrc(trovato), encoding="utf-8")
+    (cartella / altro).unlink(missing_ok=True)
+    parole, a_capo, controllo = testo_online.allinea_testo(
+        voce_wav, trovato, durata, opzioni.lingua, opzioni.modello_testo)
+    if controllo is not None and not controllo.accettato:
+        _log.warning("Il testo trovato su LRCLIB non corrisponde al canto: uso il testo "
+                     "ricavato dalla voce.")
+        return None
+    if controllo is not None:
+        _log.info("Testo LRCLIB: righe %s.", {st: controllo.stati.count(st) for st in set(controllo.stati)})
+    return parole, a_capo
 
 
 def _nessun_avanzamento(messaggio: str, frazione: float) -> None:
@@ -30,7 +57,11 @@ def _nessun_avanzamento(messaggio: str, frazione: float) -> None:
 def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
             progresso: Callable[[str, float], None] = _nessun_avanzamento) -> Song:
     """Elabora la canzone e scrive nella cartella originale.<ext>, base.mp3, voce.mp3,
-    song.json e melodia.musicxml (in tonalità reale). Ritorna la Song."""
+    song.json e melodia.musicxml (in tonalità reale). Ritorna la Song.
+
+    Testo: quello incollato, se c'è; altrimenti quello di LRCLIB (se
+    `opzioni.testo_online`), allineato alla voce e controllato riga per riga con
+    i tempi LRC; altrimenti la trascrizione della voce con Whisper."""
     opzioni = opzioni or Opzioni()
     sorgente, cartella = Path(sorgente), Path(cartella)
     pesi = [p for _, p in PASSI]
@@ -45,6 +76,7 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
     try:
         passo(0)
         durata = audio.decodifica(sorgente, mix)
+        titolo, artista = testo_online.leggi_tag(sorgente)
         shutil.copyfile(sorgente, cartella / f"originale{sorgente.suffix.lower()}")
         passo(0, 1.0)
 
@@ -67,9 +99,14 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
         if opzioni.testo_incollato:
             parole, a_capo = testo.allinea_con_righe(
                 voce_wav, opzioni.testo_incollato, opzioni.lingua, opzioni.modello_testo)
+            fonte = "incollato"
+        elif opzioni.testo_online and (online := _testo_da_lrclib(
+                voce_wav, cartella, titolo, artista, durata, opzioni)) is not None:
+            parole, a_capo = online
+            fonte = "lrclib"
         else:
             parole = testo.trascrivi(voce_wav, opzioni.lingua, opzioni.modello_testo)
-            a_capo = None
+            a_capo, fonte = None, "voce"
         passo(4, 1.0)
 
         passo(5)
@@ -85,9 +122,9 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
         puliti = accordi.pulisci_accordi(grezzi, rit)
         tono = tonalita.stima_tonalita(puliti, note)
         righe = aggancio.componi_righe(testo.in_righe(parole, a_capo), puliti, rit)
-        titolo = sorgente.stem
-        song = Song(modello.VERSIONE, re.sub(r"\W+", "-", titolo.lower()).strip("-") or "canzone",
-                    titolo, "", durata, tono, rit, puliti, parole, righe, note, opzioni.griglia)
+        song = Song(modello.VERSIONE, re.sub(r"\W+", "-", sorgente.stem.lower()).strip("-") or "canzone",
+                    titolo or sorgente.stem, artista or "", durata, tono, rit, puliti, parole,
+                    righe, note, opzioni.griglia, fonte)
         modello.salva_json(song, cartella / "song.json")
         (cartella / "melodia.musicxml").write_text(
             spartito.musicxml(song, "concert"), encoding="utf-8")

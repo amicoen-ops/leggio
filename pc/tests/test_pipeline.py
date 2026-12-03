@@ -7,8 +7,10 @@ import pytest
 import soundfile as sf
 
 from leggio import pipeline
+from leggio.__main__ import main
 from leggio.modello import Accordo, Nota, Parola, Ritmo, carica_json
 from leggio.pipeline import Opzioni, elabora
+from leggio.testo_online import TestoOnline as Online
 
 SR = 44100
 
@@ -70,7 +72,18 @@ def finti(monkeypatch):
 
     def allinea_con_righe(voce, testo, lingua=None, modello="x"):
         chiamate["allinea"] = testo
-        return list(parole), [2]
+        return list(chiamate.get("allineate", parole)), list(chiamate["a_capo"])
+
+    chiamate["a_capo"] = [2]
+    chiamate["online"] = None  # testo restituito dalla ricerca finta (niente rete nei test)
+
+    def cerca_testo(titolo, artista, durata):
+        chiamate["cerca"] = (titolo, artista, durata)
+        return chiamate["online"]
+
+    monkeypatch.setattr(pipeline.testo_online, "cerca_testo", cerca_testo)
+    monkeypatch.setattr(pipeline.testo, "lingua_cantata", lambda voce, modello="x": "it")
+    monkeypatch.setattr(pipeline.testo, "allinea_tratto", lambda *a, **k: ([], 0.0))
 
     monkeypatch.setattr(pipeline.testo, "trascrivi", trascrivi)
     monkeypatch.setattr(pipeline.testo, "allinea_con_righe", allinea_con_righe)
@@ -145,3 +158,116 @@ def test_cli_testo_mancante_codice_2(tmp_path, mix):
                         str(tmp_path / "o"), "--testo", str(tmp_path / "nonce.txt")],
                        capture_output=True, text=True)
     assert r.returncode == 2 and "Traceback" not in r.stderr and "testo" in r.stderr
+
+
+def _lrc(finti, inizi, tempi):
+    """Testo LRC finto di una parola per riga, allineato agli `inizi` dati."""
+    finti["online"] = Online([f"w{k}" for k in range(len(tempi))], tempi, "lrclib")
+    finti["allineate"] = [Parola(f"w{k}", t, t + 0.4) for k, t in enumerate(inizi)]
+    finti["a_capo"] = list(range(1, len(inizi)))
+
+
+def test_testo_online_sincronizzato(tmp_path, mix, finti, monkeypatch):
+    monkeypatch.setattr(pipeline.testo_online, "leggi_tag", lambda f: ("Canzone Finta", "I Finti"))
+    _lrc(finti, [3.0, 4.0, 5.0, 6.0], [3.0, 4.0, 5.0, 6.0])
+    song = elabora(mix, tmp_path / "c")
+    assert finti["cerca"][:2] == ("Canzone Finta", "I Finti")
+    assert finti["cerca"][2] == pytest.approx(12.0)
+    assert "trascrivi" not in finti and finti["allinea"] == "w0\nw1\nw2\nw3"
+    assert song.fonte_testo == "lrclib" and (song.titolo, song.artista) == ("Canzone Finta", "I Finti")
+    assert (tmp_path / "c" / "testo.lrc").read_text(encoding="utf-8") == \
+        "[00:03.00]w0\n[00:04.00]w1\n[00:05.00]w2\n[00:06.00]w3\n"
+    assert [[p.testo for p in r.parole] for r in song.righe if r.parole] == [["w0"], ["w1"], ["w2"], ["w3"]]
+    assert carica_json(tmp_path / "c" / "song.json").fonte_testo == "lrclib"
+
+
+def test_testo_online_riga_sbagliata_presa_da_lrc(tmp_path, mix, finti):
+    _lrc(finti, [3.0, 4.0, 5.0, 5.2], [3.0, 4.0, 5.0, 9.0])
+    song = elabora(mix, tmp_path / "c")
+    assert song.fonte_testo == "lrclib"
+    assert [p.inizio for p in song.parole] == pytest.approx([3.0, 4.0, 5.0, 9.0])
+
+
+def test_testo_online_non_sincronizzato(tmp_path, mix, finti):
+    finti["online"] = Online(["ciao mondo", "bello"], None, "lrclib")
+    song = elabora(mix, tmp_path / "c")
+    assert song.fonte_testo == "lrclib" and song.parole == finti["parole"]
+    assert (tmp_path / "c" / "testo.txt").read_text(encoding="utf-8") == "ciao mondo\nbello\n"
+    assert not (tmp_path / "c" / "testo.lrc").exists()
+
+
+def test_testo_online_sbagliato_ricade_su_whisper(tmp_path, mix, finti, caplog):
+    _lrc(finti, [3.0, 3.5, 4.0, 4.5], [1.0, 6.0, 9.5, 11.0])
+    song = elabora(mix, tmp_path / "c")
+    assert "trascrivi" in finti and song.fonte_testo == "voce"
+    assert "LRCLIB" in caplog.text and "voce" in caplog.text
+
+
+def test_testo_incollato_prima_di_lrclib(tmp_path, mix, finti):
+    finti["online"] = Online(["altro"], [3.0], "lrclib")
+    song = elabora(mix, tmp_path / "c", Opzioni(testo_incollato="ciao mondo\nbello"))
+    assert "cerca" not in finti and song.fonte_testo == "incollato"
+
+
+def test_senza_internet_niente_ricerca(tmp_path, mix, finti):
+    finti["online"] = Online(["altro"], [3.0], "lrclib")
+    song = elabora(mix, tmp_path / "c", Opzioni(testo_online=False))
+    assert "cerca" not in finti and "trascrivi" in finti and song.fonte_testo == "voce"
+
+
+def test_niente_su_lrclib_usa_whisper(tmp_path, mix, finti):
+    song = elabora(mix, tmp_path / "c")
+    assert "cerca" in finti and "trascrivi" in finti and song.fonte_testo == "voce"
+    assert song.titolo == "sintetico" and song.artista == ""
+
+
+@pytest.mark.parametrize("fonte, file, attesa", [
+    ("lrclib", "testo.lrc", "Testo: LRCLIB (sincronizzato)"),
+    ("lrclib", "testo.txt", "Testo: LRCLIB (non sincronizzato)"),
+    ("incollato", None, "Testo: incollato"),
+    ("voce", None, "Testo: dalla voce"),
+])
+def test_cli_riepilogo_fonte_testo(tmp_path, mix, monkeypatch, capsys, fonte, file, attesa):
+    from test_modello import esempio_song
+    visto = {}
+
+    def elabora_finto(sorgente, cartella, opzioni, progresso):
+        visto["opzioni"] = opzioni
+        cartella.mkdir(parents=True, exist_ok=True)
+        if file:
+            (cartella / file).write_text("x", encoding="utf-8")
+        song = esempio_song()
+        song.fonte_testo = fonte
+        return song
+
+    monkeypatch.setattr(pipeline, "elabora", elabora_finto)
+    assert main(["elabora", str(mix), "--out", str(tmp_path / "o")]) == 0
+    assert attesa in capsys.readouterr().out
+    assert visto["opzioni"].testo_online is True
+
+
+def test_cli_senza_internet(tmp_path, mix, monkeypatch, capsys):
+    from test_modello import esempio_song
+    visto = {}
+
+    def elabora_finto(sorgente, cartella, opzioni, progresso):
+        visto["opzioni"] = opzioni
+        return esempio_song()
+
+    monkeypatch.setattr(pipeline, "elabora", elabora_finto)
+    assert main(["elabora", str(mix), "--out", str(tmp_path / "o"), "--senza-internet"]) == 0
+    assert visto["opzioni"].testo_online is False
+
+
+def test_testo_online_riga_persa_riallineata(tmp_path, mix, finti, monkeypatch):
+    visti = []
+
+    def allinea_tratto(audio16, inizio, fine, riga, lingua, modello="x"):
+        visti.append((len(audio16), inizio, fine, riga, lingua))
+        return [Parola("w3", 9.2, 9.6)], 0.9
+
+    monkeypatch.setattr(pipeline.testo, "allinea_tratto", allinea_tratto)
+    _lrc(finti, [3.0, 4.0, 5.0, 5.2], [3.0, 4.0, 5.0, 9.0])
+    song = elabora(mix, tmp_path / "c")
+    assert visti == [(12 * 16000, 7.0, 12.0, "w3", "it")]
+    assert [(p.testo, p.inizio) for p in song.parole] == [("w0", 3.0), ("w1", 4.0), ("w2", 5.0), ("w3", 9.2)]

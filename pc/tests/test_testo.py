@@ -187,3 +187,66 @@ def test_segmento_valido():
     assert segmento_valido(" Goddess on the mountaintop", -0.3)
     assert not segmento_valido(" I don't know.", -1.05)       # decodifica fallita
     assert not segmento_valido(" We'll be right back.", -0.66)  # frase inventata
+
+
+class _StableFinto:
+    """Modello stable-ts finto: registra lingua e audio usati."""
+    def __init__(self):
+        self.visto = {}
+
+    def detect_language(self, audio, language_detection_segments=1):
+        self.visto["audio"], self.visto["segmenti"] = audio, language_detection_segments
+        return "it", 0.9, [("it", 0.9)]
+
+    def align(self, audio, testo, language=None, original_split=False, verbose=False):
+        from types import SimpleNamespace as NS
+        self.visto["lingua"], self.visto["pezzo"] = language, audio
+        parole = [NS(word=" " + w, start=float(i), end=i + 0.5 + 3 * (i == 1), probability=0.2 * (i + 1))
+                  for i, w in enumerate(testo.split())]
+        return NS(segments=[NS(words=parole)])
+
+
+def test_allinea_senza_lingua_la_rileva_dal_cantato(tmp_path, monkeypatch):
+    from leggio import testo
+    sr = 44100
+    rng = np.random.default_rng(0)
+    y = np.concatenate([np.zeros(5 * sr), rng.standard_normal(4 * sr) * 0.1, np.zeros(3 * sr)])
+    f = tmp_path / "voce.wav"
+    sf.write(f, y.astype(np.float32), sr)
+    finto = _StableFinto()
+    monkeypatch.setattr(testo, "_stable", lambda nome: finto)
+    parole, a_capo = testo.allinea_con_righe(f, "gatto blu\nluna")
+    assert finto.visto["lingua"] == "it" and [p.testo for p in parole] == ["gatto", "blu", "luna"]
+    # solo il tratto cantato (4 s + margini 0,25 s), a 16 kHz
+    assert len(finto.visto["audio"]) == pytest.approx(4.5 * 16000, abs=0.1 * 16000)
+    assert finto.visto["segmenti"] >= 1
+
+
+def test_allinea_con_lingua_non_rileva(tmp_path, monkeypatch):
+    from leggio import testo
+    f = tmp_path / "voce.wav"
+    sf.write(f, np.zeros(44100, dtype=np.float32), 44100)
+    finto = _StableFinto()
+    monkeypatch.setattr(testo, "_stable", lambda nome: finto)
+    testo.allinea_con_righe(f, "gatto", "en")
+    assert finto.visto["lingua"] == "en" and "audio" not in finto.visto
+
+
+def test_allinea_tratto_tempi_assoluti_e_probabilita(monkeypatch):
+    from leggio import testo
+    finto = _StableFinto()
+    monkeypatch.setattr(testo, "_stable", lambda nome: finto)
+    audio16 = np.zeros(20 * 16000, dtype=np.float32)
+    parole, prob = testo.allinea_tratto(audio16, 10.0, 14.0, " gatto  blu luna ", "it")
+    assert len(finto.visto["pezzo"]) == 4 * 16000 and finto.visto["lingua"] == "it"
+    assert [(p.testo, p.inizio, p.fine) for p in parole] == [
+        ("gatto", 10.0, 10.5), ("blu", 11.0, 12.5), ("luna", 12.0, 12.5)]  # fine limitata a 1,5 s
+    assert prob == pytest.approx(0.4)
+
+
+def test_allinea_tratto_vuoto(monkeypatch):
+    from leggio import testo
+    monkeypatch.setattr(testo, "_stable", lambda nome: pytest.fail("non deve allineare"))
+    audio16 = np.zeros(5 * 16000, dtype=np.float32)
+    assert testo.allinea_tratto(audio16, 4.99, 6.0, "gatto", "it") == ([], 0.0)
+    assert testo.allinea_tratto(audio16, 1.0, 3.0, "  ", "it") == ([], 0.0)

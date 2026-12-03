@@ -1,7 +1,10 @@
 """Testo con tempi per parola: trascrizione, allineamento del testo incollato, righe."""
 from __future__ import annotations
 
+import contextlib
+import io
 import logging
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +23,7 @@ DURATA_MAX_PAROLA = 1.5     # s: oltre, l'allineamento ha assorbito una pausa
 UNIONE_REGIONI = 1.0        # s: tratti cantati separati da meno di cosi' diventano uno
 MARGINE_REGIONE = 0.25      # s: aggiunti prima e dopo ogni tratto cantato
 DURATA_MIN_REGIONE = 0.3    # s: tratti cantati piu' corti (dopo l'unione) scartati
+SEGMENTI_LINGUA = 3         # finestre di 30 s di canto usate per riconoscere la lingua
 
 # Frasi che Whisper inventa su audio senza parole (titoli di coda di video,
 # sottotitoli, "Music"): un segmento che dice solo questo, o senza lettere ("♪"),
@@ -222,10 +226,75 @@ def calcola_a_capo(righe: list[str], parole: list[Parola]) -> list[int]:
     return risultato
 
 
+def a_16k(y: np.ndarray, sr: int) -> np.ndarray:
+    """Audio mono ricampionato a 16 kHz (float32), come lo vuole Whisper."""
+    from math import gcd
+
+    from scipy.signal import resample_poly
+    k = gcd(16000, sr)
+    return resample_poly(y, 16000 // k, sr // k).astype(np.float32)
+
+
+def carica_16k(voce_wav: Path) -> np.ndarray:
+    """Legge la voce in mono a 16 kHz."""
+    return a_16k(*_carica_mono(Path(voce_wav)))
+
+
+def lingua_cantata(voce_wav: Path, modello: str = "large-v3-turbo") -> str:
+    """Lingua del canto secondo Whisper, ascoltando solo i tratti cantati
+    (`regioni_cantate`, al più 90 s): l'allineatore la vuole esplicita."""
+    y, sr = _carica_mono(Path(voce_wav))
+    regioni = regioni_cantate(rms_db_a_finestre(y, sr)) or [(0.0, len(y) / sr)]
+    cantato = np.concatenate([y[int(a * sr):int(b * sr)] for a, b in regioni])
+    audio16 = a_16k(cantato[:SEGMENTI_LINGUA * 30 * sr], sr)
+    lingua, prob, _ = _stable(modello).detect_language(
+        audio16, language_detection_segments=SEGMENTI_LINGUA)
+    _log.info("Lingua del canto: %s (probabilità %.2f).", lingua, prob)
+    return lingua
+
+
+def _allinea_zitto(modello: str, audio, testo: str, lingua: str, **opzioni):
+    """stable-ts `align` senza barre d'avanzamento né avvisi sullo schermo: la barra
+    «Adjustment» ignora `verbose` e gli avvisi «Failed to align» sono attesi (le righe
+    perse le ritrova `testo_online.controlla_righe`)."""
+    with warnings.catch_warnings(), contextlib.redirect_stderr(io.StringIO()):
+        warnings.simplefilter("ignore")
+        return _stable(modello).align(audio, testo, language=lingua, verbose=None, **opzioni)
+
+
+def _parole_allineate(risultato, inizio: float = 0.0) -> list[tuple[Parola, float]]:
+    """Parole (con fine limitata a 1,5 s dall'inizio) e probabilità da un risultato stable-ts."""
+    out: list[tuple[Parola, float]] = []
+    for seg in risultato.segments:
+        for w in seg.words:
+            t = w.word.strip()
+            if t:
+                a = inizio + float(w.start)
+                b = inizio + float(min(w.end, w.start + DURATA_MAX_PAROLA))
+                out.append((Parola(t, round(a, 3), round(b, 3)), float(getattr(w, "probability", 0.0))))
+    return out
+
+
+def allinea_tratto(audio16: np.ndarray, inizio: float, fine: float, riga: str, lingua: str,
+                   modello: str = "large-v3-turbo") -> tuple[list[Parola], float]:
+    """Allinea una sola riga nel tratto [inizio, fine] s della voce (mono, 16 kHz).
+    Ritorna le parole (tempi assoluti) e la probabilità media delle parole: bassa
+    (sotto 0,3 circa) quando la riga non si sente nel tratto."""
+    pezzo = audio16[int(max(0.0, inizio) * 16000):int(fine * 16000)]
+    if not riga.split() or len(pezzo) < 1600:
+        return [], 0.0
+    risultato = _allinea_zitto(modello, pezzo, " ".join(riga.split()), lingua)
+    coppie = _parole_allineate(risultato, max(0.0, inizio))
+    if not coppie:
+        return [], 0.0
+    return [p for p, _ in coppie], float(np.mean([q for _, q in coppie]))
+
+
 def allinea_con_righe(voce_wav: Path, testo: str, lingua: str | None = None,
                       modello: str = "large-v3-turbo") -> tuple[list[Parola], list[int]]:
     """Allinea il testo incollato alla voce. Ritorna (parole, a_capo), dove a_capo
     contiene gli indici delle parole da cui parte una nuova riga (righe vuote ignorate).
+    Senza `lingua` la si riconosce dal canto (`lingua_cantata`).
 
     Limiti noti: l'allineamento forza il testo nell'audio anche se non corrisponde a
     ciò che si sente, senza alcun avviso. Dopo una pausa stable-ts allunga la parola
@@ -235,15 +304,9 @@ def allinea_con_righe(voce_wav: Path, testo: str, lingua: str | None = None,
     if not righe:
         return [], []
     pulito = "\n".join(" ".join(r) for r in righe)
-    risultato = _stable(modello).align(str(voce_wav), pulito, language=lingua,
-                                       original_split=True)
-    parole: list[Parola] = []
-    for seg in risultato.segments:
-        for w in seg.words:
-            t = w.word.strip()
-            if t:
-                parole.append(Parola(t, float(w.start),
-                                     float(min(w.end, w.start + DURATA_MAX_PAROLA))))
+    lingua = lingua or lingua_cantata(voce_wav, modello)
+    risultato = _allinea_zitto(modello, str(voce_wav), pulito, lingua, original_split=True)
+    parole = [p for p, _ in _parole_allineate(risultato)]
     a_capo = calcola_a_capo([" ".join(r) for r in righe], parole)
     return parole, a_capo
 

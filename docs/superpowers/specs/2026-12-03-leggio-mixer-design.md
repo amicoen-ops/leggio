@@ -125,3 +125,19 @@ Il tempo totale con "alta" e sax arriva a circa 30–35 minuti.
   e sente ancora i cori in sottofondo.
 - Tutti i cursori al 100%: non si nota differenza rispetto all'originale.
 - La melodia letta dalla voce solista non è peggiore di quella attuale su almeno 2 canzoni.
+
+## 10. Decisioni di Claude dopo la verifica del costruttore
+
+- **Cosa costruisce questo lavoro.** Solo il motore (§7.1). L'elenco `tracce` in `song.json` diventa
+  il contratto per il piano 2, che costruirà il mixer sul tablet (§7.2) e la libreria offline.
+- **Aggiungere tracce a una canzone già elaborata.** Per ora si rielabora tutta la canzone con l'opzione
+  giusta. Non si tengono i WAV intermedi. Un comando "aggiungi tracce" si farà se serve.
+- **Qualità "veloce".** Salta la separazione dei cori: restano `base` e `voce`, e la melodia usa `voce.wav`.
+  Il sax si può togliere anche in "veloce", se richiesto. Quindi `tracce` può contenere 2, 3 o 4 tracce.
+- **Melodia dalla voce solista.** La decisione si prende una volta sola, misurando su almeno 2 canzoni di prova.
+  Non diventa un'opzione permanente. Conta come peggiorare: meno note riconosciute di oltre il 10%,
+  oppure più salti d'ottava. L'ascolto finale lo fa l'utente.
+- **Somma uguale all'originale.** Il modello produce la traccia principale (voce solista, sax).
+  La traccia complementare si calcola per sottrazione: `cori = voce − voce solista`,
+  `base senza sax = base − sax`. Così la somma ricostruisce sempre il mix; gli eventuali artefatti
+  restano nella traccia complementare. Il residuo si misura e si annota.

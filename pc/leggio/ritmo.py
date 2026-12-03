@@ -1,0 +1,58 @@
+"""Ritmo: battiti, tempi forti e metro della base (madmom)."""
+from collections import Counter
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+
+from .modello import Ritmo
+
+SOGLIA_BPM = 150.0
+
+
+def metro_da_battiti(beats: list[float], downbeats: list[float], predefinito: int = 4) -> int:
+    """Metro = valore più frequente di battiti tra due tempi forti."""
+    if len(downbeats) < 2 or not beats:
+        return predefinito
+    b = np.asarray(beats)
+    conteggi = []
+    for a, c in zip(downbeats[:-1], downbeats[1:]):
+        n = int(np.sum((b >= a - 1e-6) & (b < c - 1e-6)))
+        if n > 0:
+            conteggi.append(n)
+    if not conteggi:
+        return predefinito
+    return Counter(conteggi).most_common(1)[0][0]
+
+
+def dimezza_se_veloce(ritmo: Ritmo, soglia: float = SOGLIA_BPM) -> Ritmo:
+    """Se il tempo supera la soglia, tiene un battito su due e dimezza i bpm.
+
+    Sceglie la fase che conserva più tempi forti. I tempi forti restano gli stessi."""
+    if ritmo.bpm <= soglia or len(ritmo.beats) < 2:
+        return ritmo
+    beats = ritmo.beats
+
+    def persi(fase: int) -> int:
+        tenuti = beats[fase::2]
+        return sum(1 for d in ritmo.downbeats
+                   if not any(abs(d - t) < 1e-6 for t in tenuti))
+
+    fase = min((0, 1), key=persi)
+    nuovi = beats[fase::2]
+    return replace(ritmo, bpm=ritmo.bpm / 2, beats=nuovi,
+                   metro=metro_da_battiti(nuovi, ritmo.downbeats, max(1, ritmo.metro // 2)))
+
+
+def analizza_ritmo(base_wav: Path) -> Ritmo:
+    """Trova battiti e tempi forti con madmom, poi corregge il tempo doppio."""
+    from .compat import battiti_madmom
+
+    m = battiti_madmom(base_wav)
+    if len(m) < 2:
+        raise ValueError(f"Nessun battito trovato in {base_wav}")
+    beats = [float(t) for t in m[:, 0]]
+    downbeats = [float(t) for t, n in m if int(n) == 1]
+    bpm = 60.0 / float(np.median(np.diff(beats)))
+    metro = metro_da_battiti(beats, downbeats)
+    return dimezza_se_veloce(Ritmo(bpm, beats, downbeats, metro))

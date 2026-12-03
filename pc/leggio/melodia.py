@@ -320,3 +320,12 @@ def battute(note_q: list[NotaQ]) -> list[list[NotaQ]]:
         else:
             gruppi.append([n])
     return gruppi
+
+
+def tempo_in_unita(t: float, ritmo: Ritmo, griglia: int = 8) -> float:
+    """Tempo (s) -> posizione in unità di griglia dal primo tempo forte (può essere
+    negativa, frazionaria). Stessa interpolazione dei battiti di `quantizza`."""
+    u = unita_per_beat(griglia, ritmo.metro)
+    d0 = ritmo.downbeats[0] if ritmo.downbeats else ritmo.beats[0]
+    k0 = _arrotonda(float(_in_beat(d0, ritmo.beats, ritmo.bpm)))
+    return float((_in_beat(t, ritmo.beats, ritmo.bpm) - k0) * u)

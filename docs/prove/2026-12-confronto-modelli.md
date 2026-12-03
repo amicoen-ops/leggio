@@ -189,7 +189,7 @@ Il testo intero e' piu' veloce (0,12x) dei 60 s perche' il VAD salta le parti se
 **Allucinazioni sulle parti senza voce** (base RoFormer, cioe' solo strumenti; 60 s per canzone, tutte le 6 per il turbo, 6 per small):
 - Con `vad_filter=True`: **zero segmenti e zero parole**, per tutti e due i modelli, su tutte le basi provate (nessuna allucinazione).
 - Con `vad_filter=False` (prova di controllo): il turbo inventa "Thank you." e "We'll be right back." (2-4 segmenti per base, 4-8 parole);
-  `small` produce righe di caratteri senza senso (cingalese/simboli ripetuti) su 2 basi su 6 (Dove e quando, Da zero a cento) e nulla sulle altre.
+  `small` produce caratteri senza senso (cingalese, simboli, ideogrammi) su 3 basi su 6 (Dove e quando, Da zero a cento, Call Me) e nulla sulle altre.
   Quindi **il VAD non e' opzionale**: va tenuto sempre attivo.
 
 **Tempi per parola** (sulle tracce di voce; `analisi` fatta con `librosa.onset_detect` sulla voce; sono controlli di coerenza, non misure di precisione):

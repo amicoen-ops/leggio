@@ -47,9 +47,11 @@ da git) e **non li mette mai nel repository**, né nei documenti né nei test.
 
 ## Da decidere
 
-- **RMVPE senza licenza.** Per l'uso personale sul proprio PC non è un problema
-  pratico, ma codice e pesi di yxlllc/RMVPE non si possono ridistribuire con
-  certezza (installer, pacchetto pubblico). Alternativa verificata il 2026-12-03:
+- **RMVPE senza licenza.** Usarlo sul proprio PC non è un problema pratico, ma
+  senza licenza il codice e i pesi di yxlllc/RMVPE non si possono ridistribuire:
+  **il codice in `pc/leggio/vendor/rmvpe/` è già pubblicato in questo repository
+  pubblico**, quindi la decisione va presa prima di unire il ramo (i pesi invece
+  non sono nel repository). Alternativa verificata il 2026-12-03:
   il progetto RVC (RVC-Project/Retrieval-based-Voice-Conversion-WebUI, licenza MIT)
   ha un suo codice RMVPE (`infer/rmvpe.py`) e un suo peso `rmvpe.pt` (181 MB,
   float16, sha256 `6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193`,

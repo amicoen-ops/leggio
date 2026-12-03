@@ -160,3 +160,81 @@ def test_percorso_completo(server, tmp_path):
 
         assert errori == []
         browser.close()
+
+
+def _righe_visibili(pag):
+    return pag.evaluate(
+        "[...document.querySelectorAll('.riga')]"
+        ".filter(r => getComputedStyle(r).display !== 'none').length")
+
+
+def test_telefono_e_mixer_accanto(server, tmp_path):
+    """Telefono in verticale e in orizzontale, tablet con il mixer accanto al testo."""
+    sync = pytest.importorskip("playwright.sync_api")
+    if not Path(CHROMIUM).exists():
+        pytest.skip("Chromium non trovato")
+    fuori = Path(os.environ.get("LEGGIO_SCREENSHOT", tmp_path / "schermate"))
+    fuori.mkdir(parents=True, exist_ok=True)
+    telefono = {"is_mobile": True, "has_touch": True, "device_scale_factor": 2}
+    with sync.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROMIUM)
+
+        def apri(viewport, **opzioni):
+            ctx = browser.new_context(viewport=viewport, **opzioni)
+            pag = ctx.new_page()
+            errori = []
+            pag.on("pageerror", lambda e: errori.append(str(e)))
+            pag.goto(server + "/")
+            pag.click(".canzone .apri")
+            pag.wait_for_selector(".riga .accordo")
+            pag.wait_for_function("!document.querySelector('.tasto.play').disabled")
+            pag.wait_for_function("!document.querySelector('.apri-mixer').disabled")
+            return ctx, pag, errori
+
+        # telefono in verticale: la barra sta nello schermo, titolo visibile, Mixer si tocca
+        ctx, pag, errori = apri({"width": 390, "height": 844}, **telefono)
+        misure = pag.evaluate("""() => ({
+            larghezza: innerWidth,
+            barra: document.querySelector('.barra').scrollWidth,
+            titolo: document.querySelector('.barra .titolo').getBoundingClientRect().width,
+            pagina: document.documentElement.scrollWidth })""")
+        assert misure["barra"] <= misure["larghezza"]
+        assert misure["pagina"] <= misure["larghezza"]
+        assert misure["titolo"] > 100
+        pag.screenshot(path=str(fuori / "telefono.png"))
+        pag.click(".apri-mixer")  # fallisce se è fuori schermo o coperto
+        assert pag.locator(".mixer input[type=range]").count() == 2
+        pag.screenshot(path=str(fuori / "telefono-mixer.png"))
+        pag.click(".chiudi-mixer")
+        assert pag.locator(".mixer").is_hidden()
+        assert errori == []
+        ctx.close()
+
+        # telefono in orizzontale: solo tre righe, la corrente in mezzo
+        ctx, pag, errori = apri({"width": 844, "height": 390}, **telefono)
+        pag.click('[aria-label="Avanti di 5 secondi"]')  # 5 s: terza riga
+        pag.wait_for_function(
+            "document.querySelectorAll('.riga')[2].classList.contains('corrente')")
+        assert _righe_visibili(pag) == 3
+        pag.click('[data-strumento="ukulele"]')
+        pag.wait_for_selector(".ukulele svg")
+        assert _righe_visibili(pag) == 3
+        pag.click(".apri-mixer", trial=True)  # niente sopra al tasto
+        pag.click('[aria-label="Fine del loop"]', trial=True)
+        pag.screenshot(path=str(fuori / "telefono-orizzontale.png"))
+        assert errori == []
+        ctx.close()
+
+        # tablet: il mixer sta accanto al testo e non lo copre
+        ctx, pag, errori = apri({"width": 1180, "height": 820})
+        pag.click(".apri-mixer")
+        testo = pag.locator(".testo").bounding_box()
+        mixer = pag.locator(".mixer").bounding_box()
+        assert testo["x"] + testo["width"] <= mixer["x"] + 1
+        altezze = pag.evaluate(
+            "[...document.querySelectorAll('.canale input')].map(e => e.getBoundingClientRect().height)")
+        assert len(set(round(a) for a in altezze)) == 1
+        pag.screenshot(path=str(fuori / "tablet-mixer.png"))
+        assert errori == []
+        ctx.close()
+        browser.close()

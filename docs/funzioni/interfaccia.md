@@ -5,9 +5,10 @@
 Un piccolo server sul PC mostra le canzoni elaborate dal motore in una pagina web da aprire sul tablet, appoggiato sul leggio:
 
 - **Libreria**: l'elenco delle canzoni, con il tasto per aprirle o eliminarle. Da qui si carica anche un nuovo file audio: il PC lo elabora in coda e mostra l'avanzamento.
-- **Suona**: il testo a righe grandi, con gli accordi in giallo sopra le parole. La riga e la parola correnti sono evidenziate e il testo scorre da solo. Le righe solo strumentali si vedono come `| C | G | Am | F |`.
+- **Suona**: il testo a righe grandi, con gli accordi in giallo sopra le parole. La riga corrente è evidenziata e si accende parola per parola, come nel karaoke (le parole già cantate chiare, quella di adesso in ciano, le prossime spente); il testo scorre da solo. Le righe solo strumentali si vedono come `| C | G | Am | F |`.
 - **Strumento**: Concert, Si♭, Mi♭ o Ukulele. Cambiando strumento cambiano gli accordi (per il sax in Mi♭, C diventa A) e l'audio non si ferma. Con l'ukulele si vedono i diagrammi dell'accordo di adesso e del prossimo. **Do-Re-Mi** scrive gli accordi con i nomi italiani.
-- **Mixer**: un cursore per ogni traccia (base, base senza sax, sax, voce solista, cori, secondo la canzone), il tasto Muto e la percentuale. I volumi si salvano per canzone.
+- **Mixer**: un cursore per ogni traccia (base, base senza sax, sax, voce solista, cori, secondo la canzone), il tasto Muto e la percentuale. I volumi si salvano per canzone. Sul tablet il mixer si apre accanto al testo, che va a capo nello spazio che resta; sul telefono copre il testo e si chiude con ✕.
+- **Telefono**: in verticale la barra in alto va su due righe; in orizzontale si vedono solo tre righe (quella prima, quella di adesso in mezzo e quella dopo) con i diagrammi dell'ukulele accanto, e i comandi stanno su una riga.
 - **Comandi grandi** in basso: ▶︎/⏸, −5 s e +5 s, velocità dal 50% al 100% a passi del 5% (l'intonazione resta quella originale), loop A–B, conteggio d'attacco. Dalla tastiera o da un pedale: spazio = suona/pausa, frecce = ±5 s.
 - Lo schermo resta acceso mentre si suona.
 
@@ -47,7 +48,7 @@ python -m pytest -q -m e2e                # prova nel browser (vedi sotto)
 node --test "www/test/*.test.js"          # dalla radice del progetto
 ```
 
-La prova `e2e` (`pc/tests/test_e2e_interfaccia.py`) crea una canzone sintetica con testo inventato, avvia il server e guida Chromium con Playwright a 1180×820: controlla libreria, righe e accordi gialli, avanzamento durante la riproduzione, Mi♭, mixer e salti ±5 s. Usa `/opt/pw-browsers/chromium`; se manca, il test si salta. Non gira nella suite veloce, solo con `-m e2e`. Con la variabile `LEGGIO_SCREENSHOT=<cartella>` salva gli screenshot (mai dentro il repository).
+La prova `e2e` (`pc/tests/test_e2e_interfaccia.py`) crea una canzone sintetica con testo inventato, avvia il server e guida Chromium con Playwright a 1180×820: controlla libreria, righe e accordi gialli, avanzamento durante la riproduzione, Mi♭, mixer e salti ±5 s. Una seconda prova apre la stessa canzone su un telefono in verticale (390×844: la barra sta nello schermo e Mixer si tocca), su un telefono in orizzontale (844×390: si vedono esattamente tre righe, anche con l'ukulele) e sul tablet (il mixer sta accanto al testo e i cursori sono lunghi uguali). Usa `/opt/pw-browsers/chromium`; se manca, il test si salta. Non gira nella suite veloce, solo con `-m e2e`. Con la variabile `LEGGIO_SCREENSHOT=<cartella>` salva gli screenshot (mai dentro il repository).
 
 ## Parte tecnica
 
@@ -79,4 +80,3 @@ La pagina (`www/`, moduli ES senza compilazione, nessuna risorsa da internet: ca
 - **Intonazione a velocità ridotta:** con ScriptProcessor (vedi sopra) la qualità è un po' più bassa e un tablet lento può avere interruzioni.
 - **Niente spartito** fino al piano 2b.
 - **Memoria:** tutte le tracce di una canzone si decodificano in memoria prima di suonare; una canzone di 3 minuti con 4 tracce occupa circa 270 MB (calcolo: float32 stereo a 44,1 kHz).
-- Con il mixer aperto, il pannello copre la parte destra del testo.

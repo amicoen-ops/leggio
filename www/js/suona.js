@@ -152,7 +152,7 @@ export function mostraSuona(contenitore, id) {
     scelta.append(b);
     return b;
   });
-  const tDoremi = tasto("Do-Re-Mi");
+  const tDoremi = tasto("Do-Re-Mi", "doremi");
   premuto(tDoremi, doremi);
   tDoremi.addEventListener("click", () => {
     doremi = !doremi;
@@ -160,7 +160,7 @@ export function mostraSuona(contenitore, id) {
     premuto(tDoremi, doremi);
     caricaVista();
   });
-  const tMixer = tasto("Mixer");
+  const tMixer = tasto("Mixer", "apri-mixer");
   premuto(tMixer, false);
   tMixer.disabled = true;
   barra.append(indietro, titolo, scelta, tDoremi, tMixer);
@@ -266,13 +266,29 @@ export function mostraSuona(contenitore, id) {
     testo.scrollTo({ top: Math.max(0, top), behavior: subito ? "auto" : "smooth" });
   }
 
+  // le righe vicine alla corrente: con poca altezza si vedono solo queste tre
+  function segnaVicine(i, si) {
+    if (righeEl[i - 1]) righeEl[i - 1].classList.toggle("prima", si);
+    if (righeEl[i + 1]) righeEl[i + 1].classList.toggle("dopo", si);
+  }
+
+  // karaoke: le parole già cantate e quella corrente si accendono
+  function segnaParole(parole, j) {
+    for (let k = 0; k < parole.length; k++) {
+      parole[k].classList.toggle("cantata", k < j);
+      parole[k].classList.toggle("corrente", k === j);
+    }
+  }
+
   function aggiornaTesto(t) {
     const i = indiceRiga(vista.righe, t);
     if (i !== iRiga) {
       if (righeEl[iRiga]) righeEl[iRiga].classList.remove("corrente");
-      if (paroleEl[iRiga] && paroleEl[iRiga][iParola]) paroleEl[iRiga][iParola].classList.remove("corrente");
+      segnaParole(paroleEl[iRiga] || [], -1);
+      segnaVicine(iRiga, false);
       iRiga = i;
       iParola = -1;
+      segnaVicine(i, true);
       if (righeEl[i]) {
         righeEl[i].classList.add("corrente");
         centra(righeEl[i], centraSubito);
@@ -283,10 +299,8 @@ export function mostraSuona(contenitore, id) {
     }
     const j = i >= 0 ? indiceParola(vista.righe[i], t) : -1;
     if (j !== iParola) {
-      const parole = paroleEl[iRiga] || [];
-      if (parole[iParola]) parole[iParola].classList.remove("corrente");
       iParola = j;
-      if (parole[j]) parole[j].classList.add("corrente");
+      segnaParole(paroleEl[iRiga] || [], j);
     }
   }
 
@@ -463,12 +477,16 @@ export function mostraSuona(contenitore, id) {
   document.addEventListener("keydown", suTasto);
   document.addEventListener("keyup", suRilascio);
 
-  tMixer.addEventListener("click", () => {
+  // il mixer sta accanto al testo (sul telefono sopra): le righe vanno a capo
+  // in un altro modo, quindi la riga corrente va centrata di nuovo
+  function mostraMixer(si) {
     if (!mixer) return;
-    const aperto = mixer.elemento.hidden;
-    mixer.elemento.hidden = !aperto;
-    premuto(tMixer, aperto);
-  });
+    mixer.elemento.hidden = !si;
+    premuto(tMixer, si);
+    corpo.classList.toggle("con-mixer", si);
+    requestAnimationFrame(() => { if (vivo && righeEl[iRiga]) centra(righeEl[iRiga], true); });
+  }
+  tMixer.addEventListener("click", () => { if (mixer) mostraMixer(mixer.elemento.hidden); });
 
   function preparaMixer() {
     const nomi = Object.fromEntries((song.tracce || []).map((t) => [t.id, t.nome]));
@@ -479,6 +497,12 @@ export function mostraSuona(contenitore, id) {
       api.salvaMixer(id, volumi).catch((e) => { if (vivo) mostraErrore(e); });
     });
     mixer.elemento.hidden = true;
+    const titoloMixer = mixer.elemento.querySelector("h2");
+    const testa = el("div", "testa-mixer");
+    const chiudiMixer = tasto("✕", "chiudi-mixer", "Chiudi il mixer");
+    chiudiMixer.addEventListener("click", () => mostraMixer(false));
+    titoloMixer.replaceWith(testa);
+    testa.append(titoloMixer, chiudiMixer);
     corpo.append(mixer.elemento);
     tMixer.disabled = false;
   }

@@ -27,6 +27,36 @@ Per la ricerca online si mandano a lrclib.net solo titolo, artista e durata del 
 - Non ha interfaccia grafica e non scarica i pesi dei modelli (stanno in `pc/modelli/`).
 - Se si inizia a cantare molto prima del primo tempo forte rilevato, il ritmo viene esteso all'indietro; non corregge battiti sbagliati.
 
+## Installazione su Windows
+
+Non ancora provata su Windows (i passi sono quelli provati su Linux, con i comandi Windows). Serve una volta sola.
+
+1. Installare **Python 3.11** (python.org, spuntare «Add python.exe to PATH»), **Git** (git-scm.com: madmom si scarica da GitHub) e i **Build Tools per Visual Studio** con «Sviluppo di applicazioni desktop con C++» (madmom si compila).
+2. Aprire il terminale nella cartella `pc\` del progetto:
+
+   ```
+   py -3.11 -m venv .venv
+   .venv\Scripts\pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+   .venv\Scripts\pip install Cython numpy "setuptools<81" wheel
+   .venv\Scripts\pip install --no-build-isolation -e ".[dev]"
+   .venv\Scripts\activate
+   ```
+
+   L'ordine conta (madmom vuole Cython, numpy e `setuptools<81` già installati). Spiegazione e versioni provate: [confronto dei modelli, «Scelte»](../prove/2026-12-confronto-modelli.md#scelte).
+3. Mettere i pesi dei modelli in `pc\modelli\` (la cartella non va su git). URL e sha256 per controllarli sono nella tabella dei pesi dello stesso documento:
+   - `separatori\vocals_mel_band_roformer.ckpt` e `separatori\vocals_mel_band_roformer.yaml` (separazione, qualità normale);
+   - `separatori\htdemucs.yaml` e `separatori\955717e8-8726e21a.th` (solo per `--veloce`);
+   - `btc_model_large_voca.pt` (accordi);
+   - `rmvpe.pt` (melodia: dallo zip `rmvpe.zip`, il file `model.pt` rinominato);
+   - `whisper\large-v3-turbo\` (testo; se manca lo scarica faster-whisper da Hugging Face al primo uso).
+
+   I quattro file dei separatori li può scaricare audio-separator da solo, una volta, dalla cartella `pc\`:
+   `python -c "from leggio.audio import assicura_ffmpeg; assicura_ffmpeg(); from audio_separator.separator import Separator; s = Separator(model_file_dir='modelli/separatori'); s.load_model('vocals_mel_band_roformer.ckpt'); s.load_model('htdemucs.yaml')"`.
+   Se manca un peso, `elabora` si ferma subito e dice quale file manca e in che cartella va.
+4. **ffmpeg non va installato**: arriva con il pacchetto imageio-ffmpeg e il programma lo rende disponibile da solo alle librerie che lo cercano (`audio.assicura_ffmpeg`, copia in `%LOCALAPPDATA%\Leggio\ffmpeg`).
+
+Licenze di codice, pesi e librerie di terzi: [THIRD_PARTY.md](../../THIRD_PARTY.md).
+
 ## Come provarlo
 
 Dalla cartella `pc/`, con l'ambiente virtuale attivo:
@@ -44,13 +74,13 @@ python -m leggio elabora canzone.mp3 --out prove/risultati/canzone --veloce --li
 
 I risultati vanno in `pc/prove/risultati/` (ignorata da git): contengono i testi delle canzoni e non vanno mai committati.
 
-Mostra l'avanzamento passo per passo e alla fine il riepilogo: durata, tonalità, BPM, numero di accordi, da dove viene il testo («LRCLIB (sincronizzato)», «LRCLIB (non sincronizzato)», «incollato», «dalla voce»), righe e note, tempo impiegato per ogni passo. Se il testo di LRCLIB non corrisponde al canto lo dice e usa quello ricavato dalla voce. Se il file non è leggibile stampa il motivo ed esce con codice 2.
+Mostra l'avanzamento passo per passo e alla fine il riepilogo: durata, tonalità, BPM, numero di accordi, da dove viene il testo («LRCLIB (sincronizzato)», «LRCLIB (non sincronizzato)», «incollato», «dalla voce»), righe e note, tempo impiegato per ogni passo. Se il testo di LRCLIB non corrisponde al canto lo dice e usa quello ricavato dalla voce. Gli errori previsti (file non leggibile o troppo corto, pesi dei modelli mancanti, nessun battito trovato: brano a cappella o a tempo libero) stampano il motivo in italiano ed escono con codice 2; ogni altro errore stampa «Errore imprevisto: ...» ed esce con codice 1 (il traceback tecnico solo con la variabile d'ambiente `LEGGIO_DEBUG=1`). Il file di `--testo` può essere UTF-8 (anche con BOM, come lo salva il Blocco note) o Windows-1252.
 
 Test automatici (modelli sostituiti da finti, pochi secondi): `python -m pytest -q -m "not modelli"`.
 
 ## Parte tecnica
 
-`leggio/pipeline.py`, funzione `elabora(sorgente, cartella, Opzioni, progresso)`. Passi e pesi d'avanzamento: preparo l'audio 2%, separo la voce 50%, cerco il tempo 5%, riconosco gli accordi 8%, trascrivo il testo 20%, leggo la melodia 12%, scrivo lo spartito 3%.
+`leggio/pipeline.py`, funzione `elabora(sorgente, cartella, Opzioni, progresso)`. All'inizio `audio.assicura_ffmpeg` mette `ffmpeg` sul PATH (audio-separator, pydub e stable-ts lo cercano lì) e, dopo la decodifica, `controlla_pesi` verifica i pesi richiesti dalla qualità scelta. Passi e pesi d'avanzamento: preparo l'audio 2%, separo la voce 50%, cerco il tempo 5%, riconosco gli accordi 8%, trascrivo il testo 20%, leggo la melodia 12%, scrivo lo spartito 3%.
 
 1. `audio.decodifica` porta tutto a WAV 44,1 kHz stereo; `testo_online.leggi_tag` legge titolo e artista (ffmpeg, formato ffmetadata).
 2. `separazione.separa` (Mel-Band RoFormer in qualità alta, htdemucs in veloce) dà base e voce; si salvano in mp3.
@@ -62,6 +92,6 @@ Test automatici (modelli sostituiti da finti, pochi secondi): `python -m pytest 
     `melodia.altezza` (RMVPE) e `melodia.segmenta` danno le note.
    `testo.trascrivi` non usa il VAD di Whisper (Silero riconosce poco il canto): cerca i tratti in cui la voce separata è sopra -45 dBFS (`regioni_cantate`: buchi sotto 1 s uniti, tratti sotto 0,3 s scartati, 0,25 s di margine) e li passa a faster-whisper come `clip_timestamps`, così ogni tratto è decodificato a sé e dove nessuno canta non si trascrive nulla. Scarta poi i segmenti con frasi fatte di Whisper («Thank you.», «We'll be right back.», «Music») o con decodifica fallita (logprob media < -1), le parole con probabilità < 0,3 e quelle sopra soglia per meno di un quarto della durata. Su Venus la trascrizione passa da 59 a 195 parole (dettagli in `docs/prove/2026-12-confronto-modelli.md`, «Correzione della trascrizione»).
 6. Il ritmo si estende all'indietro **una sola volta** (`ritmo.estendi_indietro`) fino al primo inizio fra prima nota e prima parola; quel ritmo unico serve a `pulisci_accordi`, `componi_righe` e `quantizza` (dentro `spartito.musicxml`), così tutto condivide le stesse battute. Se si canta subito, i battiti e i tempi forti aggiunti possono avere tempi **negativi** (prima dell'inizio del file): è voluto, la griglia resta regolare; chi legge `song.json` deve accettarli.
-7. `tonalita.stima_tonalita` sugli accordi puliti e sulle note; si scrivono `song.json` e `melodia.musicxml`.
+7. `tonalita.stima_tonalita` sugli accordi puliti e sulle note; poi i nomi degli accordi si riscrivono secondo la tonalità (`pipeline.scrivi_nella_tonalita`: BTC usa solo i diesis, in Fa si scrive Bb e non A#); si scrivono `song.json` e `melodia.musicxml`.
 
 I WAV intermedi (`_mix.wav`, `base.wav`, `voce.wav`) si cancellano sempre alla fine, anche in caso di errore.

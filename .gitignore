@@ -2,3 +2,21 @@ pc/prove/canzoni/
 pc/prove/risultati/
 __pycache__/
 *.wav
+.superpowers/
+.venv/
+pc/modelli/
+*.mp3
+*.egg-info/
+.pytest_cache/
+# file di una canzone elaborata (audio e testi: mai nel repository), ovunque siano
+song.json
+testo.lrc
+testo.txt
+melodia.musicxml
+originale.*
+# ...tranne i dati dei test
+!pc/tests/**/song.json
+!pc/tests/**/testo.lrc
+!pc/tests/**/testo.txt
+!pc/tests/**/melodia.musicxml
+!pc/tests/**/originale.*

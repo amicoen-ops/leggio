@@ -1,0 +1,165 @@
+"""Modello dati di Leggio: il file song.json (solo altezze reali, Concert pitch)."""
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+VERSIONE = 1
+
+
+@dataclass
+class Accordo:
+    inizio: float
+    fine: float
+    simbolo: str  # "N" = nessun accordo
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Accordo":
+        return cls(d["inizio"], d["fine"], d["simbolo"])
+
+
+@dataclass
+class Parola:
+    testo: str
+    inizio: float
+    fine: float
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Parola":
+        return cls(d["testo"], d["inizio"], d["fine"])
+
+
+@dataclass
+class Nota:
+    midi: int
+    inizio: float
+    fine: float
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Nota":
+        return cls(d["midi"], d["inizio"], d["fine"])
+
+
+@dataclass
+class NotaQ:
+    """Nota quantizzata. La battuta parte da 1 al primo tempo forte
+    (0 = anacrusi); pos e durata sono in unità di griglia.
+    legata = True: la nota continua nella NotaQ successiva (legatura)."""
+    midi: int | None  # None = pausa
+    battuta: int
+    pos: int
+    durata: int
+    legata: bool = False
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "NotaQ":
+        return cls(d["midi"], d["battuta"], d["pos"], d["durata"],
+                   bool(d.get("legata", False)))
+
+
+@dataclass
+class Ritmo:
+    bpm: float
+    beats: list[float]
+    downbeats: list[float]
+    metro: int  # beat per battuta (3, 4, 6)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Ritmo":
+        return cls(d["bpm"], list(d["beats"]), list(d["downbeats"]), d["metro"])
+
+
+@dataclass
+class Riga:
+    parole: list[Parola]
+    accordi: dict[int, str]  # indice parola -> simbolo
+    strumentale: list[str] = field(default_factory=list)  # non vuoto = solo accordi
+
+    def to_dict(self) -> dict:
+        return {
+            "parole": [p.to_dict() for p in self.parole],
+            "accordi": {str(i): s for i, s in self.accordi.items()},
+            "strumentale": list(self.strumentale),
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Riga":
+        return cls(
+            [Parola.from_dict(p) for p in d["parole"]],
+            {int(i): s for i, s in d["accordi"].items()},
+            list(d["strumentale"]),
+        )
+
+
+@dataclass
+class Song:
+    versione: int
+    id: str
+    titolo: str
+    artista: str
+    durata: float
+    tonalita: str
+    ritmo: Ritmo
+    accordi: list[Accordo]
+    parole: list[Parola]
+    righe: list[Riga]
+    note: list[Nota]
+    griglia: int
+    fonte_testo: str = "voce"  # "incollato" | "lrclib" | "voce" (trascritto da Whisper)
+
+    def to_dict(self) -> dict:
+        return {
+            "versione": self.versione,
+            "id": self.id,
+            "titolo": self.titolo,
+            "artista": self.artista,
+            "durata": self.durata,
+            "tonalita": self.tonalita,
+            "ritmo": self.ritmo.to_dict(),
+            "accordi": [a.to_dict() for a in self.accordi],
+            "parole": [p.to_dict() for p in self.parole],
+            "righe": [r.to_dict() for r in self.righe],
+            "note": [n.to_dict() for n in self.note],
+            "griglia": self.griglia,
+            "fonte_testo": self.fonte_testo,
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Song":
+        return cls(
+            d["versione"], d["id"], d["titolo"], d["artista"], d["durata"],
+            d["tonalita"],
+            Ritmo.from_dict(d["ritmo"]),
+            [Accordo.from_dict(a) for a in d["accordi"]],
+            [Parola.from_dict(p) for p in d["parole"]],
+            [Riga.from_dict(r) for r in d["righe"]],
+            [Nota.from_dict(n) for n in d["note"]],
+            d["griglia"],
+            d.get("fonte_testo", "voce"),
+        )
+
+
+def salva_json(song: Song, path) -> None:
+    """Scrive la canzone in un file JSON."""
+    Path(path).write_text(
+        json.dumps(song.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def carica_json(path) -> Song:
+    """Legge la canzone da un file JSON."""
+    return Song.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))

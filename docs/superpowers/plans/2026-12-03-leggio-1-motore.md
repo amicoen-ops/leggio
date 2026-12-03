@@ -171,8 +171,8 @@ def test_separa_mix_sintetico(tmp_path):
 ```python
 def test_aggancio_al_beat():
     r = Ritmo(120, [i*0.5 for i in range(40)], [i*2.0 for i in range(10)], 4)
-    out = pulisci_accordi([Accordo(0.1,2.07,"C"), Accordo(2.07,2.3,"F"), Accordo(2.3,4.02,"G")], r)
-    assert [(a.inizio, a.simbolo) for a in out] == [(0.0,"C"), (2.0,"G")]   # F di 0,23 s fuso
+    out = pulisci_accordi([Accordo(0.1,1.95,"C"), Accordo(1.95,2.2,"F"), Accordo(2.2,4.02,"G")], r)
+    assert [(a.inizio, a.simbolo) for a in out] == [(0.0,"C"), (2.0,"G")]   # F di 0,25 s fuso; G 2,2 → beat 2,0
 
 def test_uguali_consecutivi_fusi(): ...
 def test_tonalita_do_maggiore():   # C F G C Am F G C con note della scala di Do
@@ -260,7 +260,7 @@ def test_N_mai_mostrato(): ...
 - Produces:
   - `altezza(voce_wav: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]` — tempi (s), f0 (Hz, 0 = non sonoro), confidenza; modello scelto nel Task 1, passo 10 ms
   - `segmenta(t, f0, conf, soglia_conf: float = 0.5) -> list[Nota]` — pura: altezza in semitoni mediata; nuova nota quando la mediana mobile (90 ms) si sposta di ≥ 0,7 semitoni per ≥ 60 ms; vibrato e portamenti dentro ±0,7 semitoni restano una nota; note < 90 ms scartate; buchi non sonori < 120 ms ricuciti
-  - `quantizza(note: list[Nota], ritmo: Ritmo, griglia: int = 8) -> list[NotaQ]` — pura: `griglia` = suddivisioni per battuta in 4/4 (8 = crome, 16 = semicrome); posizioni calcolate **interpolando tra i beat rilevati** (non BPM fisso); durata minima 1 unità; pause < 1 unità assorbite dalla nota precedente; pause riempiono i vuoti così ogni battuta somma esattamente `griglia` unità (in 3/4: `griglia*3//4`; in 6/8: 6 crome con griglia 8)
+  - `quantizza(note: list[Nota], ritmo: Ritmo, griglia: int = 8) -> list[NotaQ]` — pura: `battuta` conta da 1 dal primo downbeat (note prima del primo downbeat = battuta 0, levare), `pos` da 0; `griglia` = suddivisioni per battuta in 4/4 (8 = crome, 16 = semicrome); posizioni calcolate **interpolando tra i beat rilevati** (non BPM fisso); durata minima 1 unità; pause < 1 unità assorbite dalla nota precedente; pause riempiono i vuoti così ogni battuta somma esattamente `griglia` unità (in 3/4: `griglia*3//4`; in 6/8: 6 crome con griglia 8)
 
 - [ ] **Step 1: test che falliscono** (f0 sintetici)
 
@@ -305,7 +305,7 @@ def test_mib_armatura_e_note():
     assert [p.midi for p in s.pitches][:3] == [69, 73, 76]   # +9, già in 58–89
 def test_sib_trasporto(): ...                 # +2, Do4 → Re4 (62)
 def test_ottava_per_sax():
-    assert ottava_per_sax([45, 48, 52]) == 1   # troppo gravi → su di un'ottava
+    assert ottava_per_sax([50, 55, 62]) == 1   # +1 e +2 tutte in 58–89: vince il più vicino a 0
     assert ottava_per_sax([60, 64, 67]) == 0
 def test_accordi_e_sillabe_presenti(): ...     # harmony "D" in sib; lyric "cia-" sotto la prima nota
 def test_concert_uguale_alla_sorgente(): ...

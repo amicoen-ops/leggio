@@ -1,4 +1,5 @@
 """Libreria delle canzoni: una cartella per canzone, con song.json dentro."""
+import logging
 import os
 import re
 import shutil
@@ -7,6 +8,7 @@ from pathlib import Path
 from ..modello import Song, carica_json
 
 _ID_VALIDO = re.compile(r"[a-z0-9-]+")
+_log = logging.getLogger("leggio.libreria")
 
 
 def cartella_canzoni() -> Path:
@@ -35,6 +37,11 @@ def elenco(cartella: Path | None = None) -> list[dict]:
     voci = []
     for sotto in (cartella or cartella_canzoni()).iterdir():
         if not (sotto / "song.json").is_file():
+            continue
+        if not _ID_VALIDO.fullmatch(sotto.name):
+            # non si potrebbe aprire né eliminare: meglio non mostrarla
+            _log.warning("Cartella %r saltata: il nome deve avere solo minuscole, cifre e trattini",
+                         sotto.name)
             continue
         try:
             song = carica_json(sotto / "song.json")

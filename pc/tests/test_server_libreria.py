@@ -43,6 +43,16 @@ def test_elenco_e_dettaglio(client):
     assert client.get("/api/canzoni/nuova").status_code == 404
 
 
+def test_elenco_salta_nomi_non_validi(client, tmp_path):
+    # Call_Me non si potrebbe aprire né eliminare: non compare nell'elenco
+    for nome in ["Call_Me", "Una Canzone"]:
+        d = tmp_path / nome
+        d.mkdir()
+        salva_json(_song(nome, "Non valida"), d / "song.json")
+    assert [v["id"] for v in client.get("/api/canzoni").json()] == ["alfa-1", "zeta"]
+    assert client.get("/api/canzoni/Call_Me").status_code == 404
+
+
 def test_mixer_salvato(client, tmp_path):
     (tmp_path / "alfa-1" / "mixer.json").write_text('{"base": 0.5}', encoding="utf-8")
     assert client.get("/api/canzoni/alfa-1").json()["mixer"] == {"base": 0.5}

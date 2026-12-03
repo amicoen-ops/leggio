@@ -31,7 +31,7 @@
 - Velocità 50–100% a passi di 5, intonazione invariata. Salti ±5 s. Loop A–B.
 - Repository pubblico: niente audio, testi di canzoni o risultati nel repository. Fixture con testi inventati e audio sintetico generato nei test.
 - Nessuna risorsa da internet nella pagina, perché il tablet può non avere rete fuori casa. Le librerie JS di terzi vanno messe in `www/vendor/` con la licenza, citate in `THIRD_PARTY.md`.
-- Test Python da `pc/`: `.venv/bin/python -m pytest -q -m "not modelli"`. Test JS dalla radice: `node --test www/test/`.
+- Test Python da `pc/`: `.venv/bin/python -m pytest -q -m "not modelli"`. Test JS dalla radice: `node --test "www/test/*.test.js"`.
 
 ## Review Focus
 

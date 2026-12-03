@@ -40,7 +40,7 @@ def _elabora(args) -> int:
         return 2
     opzioni = Opzioni(qualita="veloce" if args.veloce else "alta", lingua=args.lingua,
                       testo_incollato=testo, griglia=args.griglia,
-                      testo_online=not args.senza_internet)
+                      testo_online=not args.senza_internet, togli_sax=args.togli_sax)
     tempi: dict[str, float] = {}
     stato = {"msg": None, "t": time.monotonic(), "ultimo": 0}
 
@@ -80,6 +80,7 @@ def _elabora(args) -> int:
     print(f"Testo: {_fonte(song, Path(args.out))}")
     print(f"Righe: {len(song.righe)}")
     print(f"Note: {len(song.note)}")
+    print("Tracce: " + ", ".join(t.nome.lower() for t in song.tracce))
     print("Tempo impiegato:")
     for msg, s in tempi.items():
         print(f"  {msg}: {s:.0f} s")
@@ -99,6 +100,8 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--testo", default=None, help="file di testo con le parole da allineare")
     e.add_argument("--senza-internet", action="store_true",
                    help="non cercare il testo online (LRCLIB): lo ricava dalla voce")
+    e.add_argument("--togli-sax", action="store_true",
+                   help="separa anche il sax: tracce sax e base senza sax (più lento)")
     e.add_argument("--griglia", type=int, choices=[8, 16], default=8, help="unità per battuta in 4/4 (8 o 16)")
     e.set_defaults(funzione=_elabora)
     args = p.parse_args(argv)

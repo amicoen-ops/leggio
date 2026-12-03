@@ -11,9 +11,12 @@ from . import (accordi, aggancio, armonia, audio, melodia, modello, ritmo, separ
 from .modello import Accordo, Song
 
 # passi e pesi d'avanzamento (somma 100)
-PASSI = [("Preparo l'audio", 2), ("Separo la voce", 50), ("Cerco il tempo", 5),
-         ("Riconosco gli accordi", 8), ("Trascrivo il testo", 20),
-         ("Leggo la melodia", 12), ("Scrivo lo spartito", 3)]
+PASSI = [("Preparo l'audio", 2), ("Separo la voce", 35), ("Separo i cori", 22),
+         ("Tolgo il sax", 8), ("Cerco il tempo", 4), ("Riconosco gli accordi", 6),
+         ("Trascrivo il testo", 13), ("Leggo la melodia", 8), ("Scrivo lo spartito", 2)]
+
+# True: melodia e testo si leggono dalla voce solista (senza i cori) quando i cori ci sono
+MELODIA_DA_SOLISTA = True
 
 _log = logging.getLogger("leggio.pipeline")
 
@@ -26,6 +29,7 @@ class Opzioni:
     griglia: int = 8
     modello_testo: str = "large-v3-turbo"
     testo_online: bool = True  # cerca il testo su LRCLIB (manda solo titolo, artista, durata)
+    togli_sax: bool = False  # produce anche sax e base senza sax
 
 
 def _testo_da_lrclib(voce_wav: Path, cartella: Path, titolo: str | None, artista: str | None,
@@ -55,19 +59,25 @@ def _testo_da_lrclib(voce_wav: Path, cartella: Path, titolo: str | None, artista
     return parole, a_capo
 
 
-def pesi_mancanti(qualita: str) -> list[Path]:
+def pesi_mancanti(qualita: str, togli_sax: bool = False) -> list[Path]:
     """File dei pesi dei modelli che servono e non ci sono (Whisper escluso: se
-    manca in pc/modelli/whisper lo scarica faster-whisper)."""
-    richiesti = [*separazione.pesi_richiesti(qualita), accordi.PESI_BTC, melodia.PESI_RMVPE]
+    manca in pc/modelli/whisper lo scarica faster-whisper). I cori servono solo
+    in qualità alta, il sax solo se richiesto."""
+    richiesti = list(separazione.pesi_richiesti(qualita))
+    if qualita == "alta":
+        richiesti += separazione.pesi_richiesti("cori")
+    if togli_sax:
+        richiesti += separazione.pesi_richiesti("sax")
+    richiesti += [accordi.PESI_BTC, melodia.PESI_RMVPE]
     return [p for p in richiesti if not Path(p).is_file()]
 
 
-def controlla_pesi(qualita: str) -> None:
+def controlla_pesi(qualita: str, togli_sax: bool = False) -> None:
     """ErroreLeggio in italiano, con l'elenco dei file e la cartella dove vanno,
     se manca qualche peso: meglio saperlo subito che dopo 15 minuti di separazione."""
-    if qualita not in separazione.MODELLI:
+    if qualita not in ("alta", "veloce"):
         raise ValueError(f"qualita sconosciuta: {qualita!r} (usare 'alta' o 'veloce')")
-    mancanti = pesi_mancanti(qualita)
+    mancanti = pesi_mancanti(qualita, togli_sax)
     if mancanti:
         elenco = "\n".join(f"  - {p.name} (nella cartella {p.parent})" for p in mancanti)
         raise audio.ErroreLeggio(
@@ -112,10 +122,13 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
     cartella.mkdir(parents=True, exist_ok=True)
     mix = cartella / "_mix.wav"
     base_wav, voce_wav = cartella / "base.wav", cartella / "voce.wav"
+    solista_wav, cori_wav = cartella / "voce_solista.wav", cartella / "cori.wav"
+    sax_wav, senza_sax_wav = cartella / "sax.wav", cartella / "base_senza_sax.wav"
+    cori = opzioni.qualita == "alta"
     try:
         passo(0)
         durata = audio.decodifica(sorgente, mix)
-        controlla_pesi(opzioni.qualita)  # subito, prima dei passi lunghi
+        controlla_pesi(opzioni.qualita, opzioni.togli_sax)  # subito, prima dei passi lunghi
         titolo, artista = testo_online.leggi_tag(sorgente)
         originale = cartella / f"originale{sorgente.suffix.lower()}"
         if not (originale.exists() and originale.samefile(sorgente)):  # rielaborare originale.mp3
@@ -129,34 +142,51 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
         audio.in_mp3(voce_wav, cartella / "voce.mp3")
         passo(1, 1.0)
 
-        passo(2)
-        rit = ritmo.analizza_ritmo(base_wav)
-        passo(2, 1.0)
-
-        passo(3)
-        grezzi = accordi.riconosci_accordi(mix)
-        passo(3, 1.0)
+        # un passo saltato conta subito come completo: l'avanzamento è assoluto
+        if cori:
+            passo(2)
+            solista_wav, cori_wav = separazione.separa_cori(
+                voce_wav, cartella, lambda p: passo(2, p))
+            audio.in_mp3(solista_wav, cartella / "voce_solista.mp3")
+            audio.in_mp3(cori_wav, cartella / "cori.mp3")
+            passo(2, 1.0)
+        if opzioni.togli_sax:
+            passo(3)
+            sax_wav, senza_sax_wav = separazione.togli_sax(
+                base_wav, cartella, lambda p: passo(3, p))
+            audio.in_mp3(sax_wav, cartella / "sax.mp3")
+            audio.in_mp3(senza_sax_wav, cartella / "base_senza_sax.mp3")
+            passo(3, 1.0)
+        canto_wav = solista_wav if cori and MELODIA_DA_SOLISTA else voce_wav
 
         passo(4)
-        if opzioni.testo_incollato:
-            parole, a_capo = testo.allinea_con_righe(
-                voce_wav, opzioni.testo_incollato, opzioni.lingua, opzioni.modello_testo)
-            fonte = "incollato"
-        elif opzioni.testo_online and (online := _testo_da_lrclib(
-                voce_wav, cartella, titolo, artista, durata, opzioni)) is not None:
-            parole, a_capo = online
-            fonte = "lrclib"
-        else:
-            parole = testo.trascrivi(voce_wav, opzioni.lingua, opzioni.modello_testo)
-            a_capo, fonte = None, "voce"
+        rit = ritmo.analizza_ritmo(base_wav)
         passo(4, 1.0)
 
         passo(5)
-        t, f0, conf = melodia.altezza(voce_wav)
-        note = melodia.segmenta(t, f0, conf)
+        grezzi = accordi.riconosci_accordi(mix)
         passo(5, 1.0)
 
         passo(6)
+        if opzioni.testo_incollato:
+            parole, a_capo = testo.allinea_con_righe(
+                canto_wav, opzioni.testo_incollato, opzioni.lingua, opzioni.modello_testo)
+            fonte = "incollato"
+        elif opzioni.testo_online and (online := _testo_da_lrclib(
+                canto_wav, cartella, titolo, artista, durata, opzioni)) is not None:
+            parole, a_capo = online
+            fonte = "lrclib"
+        else:
+            parole = testo.trascrivi(canto_wav, opzioni.lingua, opzioni.modello_testo)
+            a_capo, fonte = None, "voce"
+        passo(6, 1.0)
+
+        passo(7)
+        t, f0, conf = melodia.altezza(canto_wav)
+        note = melodia.segmenta(t, f0, conf)
+        passo(7, 1.0)
+
+        passo(8)
         # un solo ritmo esteso all'indietro: riferimento unico per accordi, righe e note
         inizi_canto = [n.inizio for n in note[:1]] + [p.inizio for p in parole[:1]]
         if inizi_canto:
@@ -167,13 +197,14 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
         righe = aggancio.componi_righe(testo.in_righe(parole, a_capo), puliti, rit)
         song = Song(modello.VERSIONE, re.sub(r"\W+", "-", sorgente.stem.lower()).strip("-") or "canzone",
                     titolo or sorgente.stem, artista or "", durata, tono, rit, puliti, parole,
-                    righe, note, opzioni.griglia, fonte)
+                    righe, note, opzioni.griglia, fonte,
+                    tracce=modello.tracce_predefinite(cori, opzioni.togli_sax))
         modello.salva_json(song, cartella / "song.json")
         (cartella / "melodia.musicxml").write_text(
             spartito.musicxml(song, "concert"), encoding="utf-8")
-        passo(6, 1.0)
+        passo(8, 1.0)
     finally:
-        for f in (mix, base_wav, voce_wav):
+        for f in (mix, base_wav, voce_wav, solista_wav, cori_wav, sax_wav, senza_sax_wav):
             Path(f).unlink(missing_ok=True)
     progresso(PASSI[-1][0], 1.0)
     return song

@@ -8,7 +8,7 @@ import soundfile as sf
 
 from leggio import pipeline
 from leggio.__main__ import main
-from leggio.modello import Accordo, Nota, Parola, Ritmo, carica_json
+from leggio.modello import Accordo, Nota, Parola, Ritmo, carica_json, tracce_predefinite
 from leggio.pipeline import Opzioni, elabora
 from leggio.ritmo import analizza_ritmo as _analizza_ritmo_vero
 from leggio.testo_online import TestoOnline as Online
@@ -49,7 +49,27 @@ def finti(monkeypatch):
         return esteso
 
     parole = [Parola("ciao", 3.0, 3.4), Parola("mondo", 3.5, 4.0), Parola("bello", 5.0, 5.5)]
+    def separa_cori(voce, cartella, progresso=lambda p: None):
+        chiamate["cori"] = voce.name
+        progresso(1.0)
+        y, sr = sf.read(str(voce))
+        a, b = cartella / "voce_solista.wav", cartella / "cori.wav"
+        sf.write(str(a), y, sr)
+        sf.write(str(b), y, sr)
+        return a, b
+
+    def togli_sax(base, cartella, progresso=lambda p: None):
+        chiamate["sax"] = base.name
+        progresso(1.0)
+        y, sr = sf.read(str(base))
+        a, b = cartella / "sax.wav", cartella / "base_senza_sax.wav"
+        sf.write(str(a), y, sr)
+        sf.write(str(b), y, sr)
+        return a, b
+
     monkeypatch.setattr(pipeline.separazione, "separa", separa)
+    monkeypatch.setattr(pipeline.separazione, "separa_cori", separa_cori)
+    monkeypatch.setattr(pipeline.separazione, "togli_sax", togli_sax)
     monkeypatch.setattr(pipeline.ritmo, "analizza_ritmo", lambda w: ritmo)
     monkeypatch.setattr(pipeline.ritmo, "estendi_indietro", estendi)
     monkeypatch.setattr(pipeline.accordi, "riconosci_accordi",
@@ -69,10 +89,12 @@ def finti(monkeypatch):
 
     def trascrivi(voce, lingua=None, modello="x"):
         chiamate["trascrivi"] = (lingua, modello)
+        chiamate["voce_testo"] = voce.name
         return list(parole)
 
     def allinea_con_righe(voce, testo, lingua=None, modello="x"):
         chiamate["allinea"] = testo
+        chiamate["voce_testo"] = voce.name
         return list(chiamate.get("allineate", parole)), list(chiamate["a_capo"])
 
     chiamate["a_capo"] = [2]
@@ -88,19 +110,27 @@ def finti(monkeypatch):
 
     monkeypatch.setattr(pipeline.testo, "trascrivi", trascrivi)
     monkeypatch.setattr(pipeline.testo, "allinea_con_righe", allinea_con_righe)
-    monkeypatch.setattr(pipeline.melodia, "altezza",
-                        lambda v: (np.zeros(3), np.zeros(3), np.zeros(3)))
+    def altezza(v):
+        chiamate["voce_melodia"] = v.name
+        return np.zeros(3), np.zeros(3), np.zeros(3)
+
+    monkeypatch.setattr(pipeline.melodia, "altezza", altezza)
+    monkeypatch.setattr(pipeline.ritmo, "analizza_ritmo",
+                        lambda w: chiamate.__setitem__("base_ritmo", w.name) or ritmo)
+    monkeypatch.setattr(pipeline.accordi, "riconosci_accordi",
+                        lambda w: [Accordo(2.0, 6.0, "C"), Accordo(6.0, 10.0, "G")])
     monkeypatch.setattr(pipeline.melodia, "segmenta",
                         lambda t, f, c: [Nota(60, 2.5, 3.0), Nota(62, 3.0, 3.5), Nota(64, 5.0, 5.5)])
     chiamate["parole"] = parole
-    monkeypatch.setattr(pipeline, "pesi_mancanti", lambda qualita: [])  # pesi finti: non servono
+    monkeypatch.setattr(pipeline, "pesi_mancanti", lambda qualita, togli_sax=False: [])  # pesi finti: non servono
     return chiamate
 
 
 def test_cartella_completa(tmp_path, mix, finti):
     song = elabora(mix, tmp_path / "c")
     assert {p.name for p in (tmp_path / "c").iterdir()} == {
-        "originale.wav", "base.mp3", "voce.mp3", "song.json", "melodia.musicxml"}
+        "originale.wav", "base.mp3", "voce.mp3", "voce_solista.mp3", "cori.mp3", "song.json",
+        "melodia.musicxml"}
     assert carica_json(tmp_path / "c" / "song.json") == song
     assert song.tonalita and song.accordi and song.note and song.righe
     assert "<score-partwise" in (tmp_path / "c" / "melodia.musicxml").read_text(encoding="utf-8")
@@ -134,7 +164,7 @@ def test_avanzamento_cresce_fino_a_1(tmp_path, mix, finti):
     assert frazioni == sorted(frazioni) and frazioni[-1] == pytest.approx(1.0)
     assert 0 <= frazioni[0] <= 0.02
     messaggi = list(dict.fromkeys(m for m, _ in visti))
-    assert messaggi == ["Preparo l'audio", "Separo la voce", "Cerco il tempo",
+    assert messaggi == ["Preparo l'audio", "Separo la voce", "Separo i cori", "Cerco il tempo",
                         "Riconosco gli accordi", "Trascrivo il testo",
                         "Leggo la melodia", "Scrivo lo spartito"]
 
@@ -315,7 +345,7 @@ def test_scrivi_nella_tonalita():
 def test_pesi_mancanti_errore_in_italiano_prima_della_separazione(tmp_path, mix, finti, monkeypatch):
     from leggio.audio import ErroreLeggio
     mancante = tmp_path / "modelli" / "rmvpe.pt"
-    monkeypatch.setattr(pipeline, "pesi_mancanti", lambda qualita: [mancante])
+    monkeypatch.setattr(pipeline, "pesi_mancanti", lambda qualita, togli_sax=False: [mancante])
     with pytest.raises(ErroreLeggio, match="Mancano i file dei pesi") as e:
         elabora(mix, tmp_path / "c")
     assert "rmvpe.pt" in str(e.value) and str(mancante.parent) in str(e.value)
@@ -323,18 +353,19 @@ def test_pesi_mancanti_errore_in_italiano_prima_della_separazione(tmp_path, mix,
     assert not (tmp_path / "c" / "_mix.wav").exists()
 
 
-def test_pesi_mancanti_per_qualita(tmp_path, monkeypatch):
+def test_pesi_mancanti_per_qualita_senza_cori_ne_sax(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline.separazione, "CARTELLA_MODELLI", tmp_path / "sep")
     monkeypatch.setattr(pipeline.accordi, "PESI_BTC", tmp_path / "btc.pt")
     monkeypatch.setattr(pipeline.melodia, "PESI_RMVPE", tmp_path / "rmvpe.pt")
     (tmp_path / "btc.pt").write_bytes(b"x")
     nomi = lambda q: [p.name for p in pipeline.pesi_mancanti(q)]
-    assert nomi("alta") == ["vocals_mel_band_roformer.ckpt", "vocals_mel_band_roformer.yaml", "rmvpe.pt"]
+    assert nomi("alta")[:2] == ["vocals_mel_band_roformer.ckpt", "vocals_mel_band_roformer.yaml"]
+    assert nomi("alta")[-1] == "rmvpe.pt" and len(nomi("alta")) == 5
     assert nomi("veloce") == ["htdemucs.yaml", "955717e8-8726e21a.th", "rmvpe.pt"]
 
 
 def test_cli_pesi_mancanti_codice_2_senza_traceback(tmp_path, mix, finti, monkeypatch, capsys):
-    monkeypatch.setattr(pipeline, "pesi_mancanti", lambda q: [tmp_path / "btc_model_large_voca.pt"])
+    monkeypatch.setattr(pipeline, "pesi_mancanti", lambda q, s=False: [tmp_path / "btc_model_large_voca.pt"])
     assert main(["elabora", str(mix), "--out", str(tmp_path / "o")]) == 2
     err = capsys.readouterr().err
     assert "btc_model_large_voca.pt" in err and "Traceback" not in err
@@ -388,3 +419,109 @@ def test_rielabora_originale_nella_stessa_cartella(tmp_path, mix, finti):
     prima = originale.read_bytes()
     song = elabora(originale, tmp_path / "c")
     assert originale.read_bytes() == prima and song.accordi
+
+
+def test_alta_produce_cori(tmp_path, mix, finti):
+    song = elabora(mix, tmp_path / "c")
+    assert {"voce_solista.mp3", "cori.mp3"} <= {p.name for p in (tmp_path / "c").iterdir()}
+    assert song.tracce == tracce_predefinite(True, False)
+    assert carica_json(tmp_path / "c" / "song.json").tracce == song.tracce
+
+
+def test_togli_sax_quattro_tracce(tmp_path, mix, finti):
+    song = elabora(mix, tmp_path / "c", Opzioni(togli_sax=True))
+    nomi = {p.name for p in (tmp_path / "c").iterdir()}
+    assert {"sax.mp3", "base_senza_sax.mp3", "base.mp3", "voce.mp3"} <= nomi
+    assert song.tracce == tracce_predefinite(True, True) and len(song.tracce) == 4
+    assert finti["sax"] == "base.wav"
+
+
+def test_veloce_togli_sax_tre_tracce_e_melodia_da_voce(tmp_path, mix, finti):
+    song = elabora(mix, tmp_path / "c", Opzioni(qualita="veloce", togli_sax=True))
+    assert "cori" not in finti
+    assert song.tracce == tracce_predefinite(False, True) and len(song.tracce) == 3
+    assert finti["voce_melodia"] == "voce.wav"
+
+
+def test_melodia_e_testo_da_solista(tmp_path, mix, finti):
+    elabora(mix, tmp_path / "c", Opzioni(togli_sax=True))
+    assert finti["voce_melodia"] == "voce_solista.wav"
+    assert finti["voce_testo"] == "voce_solista.wav"  # Whisper
+    assert finti["base_ritmo"] == "base.wav"
+    elabora(mix, tmp_path / "d", Opzioni(testo_incollato="ciao"))
+    assert finti["voce_testo"] == "voce_solista.wav"  # allineamento
+
+
+def test_lrclib_allinea_su_solista(tmp_path, mix, finti, monkeypatch):
+    visto = {}
+
+    def allinea(voce, *a, **k):
+        visto["voce"] = voce.name
+        raise RuntimeError("basta")
+
+    monkeypatch.setattr(pipeline.testo_online, "allinea_testo", allinea)
+    _lrc(finti, [3.0], [3.0])
+    elabora(mix, tmp_path / "c")
+    assert visto["voce"] == "voce_solista.wav"
+
+
+def test_melodia_da_voce_se_costante_falsa(tmp_path, mix, finti, monkeypatch):
+    monkeypatch.setattr(pipeline, "MELODIA_DA_SOLISTA", False)
+    elabora(mix, tmp_path / "c")
+    assert finti["voce_melodia"] == "voce.wav" and finti["voce_testo"] == "voce.wav"
+
+
+def test_peso_cori_mancante_solo_se_serve(tmp_path, monkeypatch):
+    from leggio.audio import ErroreLeggio
+    monkeypatch.setattr(pipeline.separazione, "CARTELLA_MODELLI", tmp_path / "sep")
+    monkeypatch.setattr(pipeline.accordi, "PESI_BTC", tmp_path / "btc.pt")
+    monkeypatch.setattr(pipeline.melodia, "PESI_RMVPE", tmp_path / "rmvpe.pt")
+    (tmp_path / "btc.pt").write_bytes(b"x")
+    (tmp_path / "rmvpe.pt").write_bytes(b"x")
+    (tmp_path / "sep").mkdir()
+    for q in ("alta", "veloce"):
+        for p in pipeline.separazione.pesi_richiesti(q):
+            p.write_bytes(b"x")
+    cori = pipeline.separazione.pesi_richiesti("cori")[0].name
+    with pytest.raises(ErroreLeggio, match="Mancano") as e:
+        pipeline.controlla_pesi("alta")
+    assert cori in str(e.value)
+    pipeline.controlla_pesi("veloce")  # nessun errore: i cori non servono
+    pipeline.controlla_pesi("veloce", False)
+    with pytest.raises(ErroreLeggio, match="17_HP-Wind_Inst-UVR.pth"):
+        pipeline.controlla_pesi("veloce", True)
+
+
+@pytest.mark.parametrize("q", ["cori", "sax", "boh"])
+def test_qualita_non_valida(q):
+    with pytest.raises(ValueError, match="qualita sconosciuta"):
+        pipeline.controlla_pesi(q)
+
+
+def test_wav_intermedi_cancellati(tmp_path, mix, finti):
+    elabora(mix, tmp_path / "c", Opzioni(togli_sax=True))
+    # resta solo la copia dell'originale (il sorgente di prova è un wav)
+    assert [p.name for p in (tmp_path / "c").glob("*.wav")] == ["originale.wav"]
+
+
+def test_wav_intermedi_cancellati_anche_con_errore(tmp_path, mix, finti, monkeypatch):
+    monkeypatch.setattr(pipeline.testo, "trascrivi", lambda *a, **k: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        elabora(mix, tmp_path / "c", Opzioni(togli_sax=True))
+    assert [p.name for p in (tmp_path / "c").glob("*.wav")] == ["originale.wav"]
+
+
+def test_cli_togli_sax(tmp_path, mix, monkeypatch, capsys):
+    from test_modello import esempio_song
+    visto = {}
+
+    def elabora_finto(sorgente, cartella, opzioni, progresso):
+        visto["opzioni"] = opzioni
+        song = esempio_song()
+        song.tracce = tracce_predefinite(True, False)
+        return song
+
+    monkeypatch.setattr(pipeline, "elabora", elabora_finto)
+    assert main(["elabora", str(mix), "--out", str(tmp_path / "o"), "--togli-sax"]) == 0
+    assert visto["opzioni"].togli_sax is True
+    assert "Tracce: base, voce solista, cori" in capsys.readouterr().out

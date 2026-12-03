@@ -1,0 +1,98 @@
+"""Pipeline completa: da un file audio alla cartella della canzone."""
+import re
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+from . import accordi, aggancio, audio, melodia, modello, ritmo, separazione, spartito, testo, tonalita
+from .modello import Song
+
+# passi e pesi d'avanzamento (somma 100)
+PASSI = [("Preparo l'audio", 2), ("Separo la voce", 50), ("Cerco il tempo", 5),
+         ("Riconosco gli accordi", 8), ("Trascrivo il testo", 20),
+         ("Leggo la melodia", 12), ("Scrivo lo spartito", 3)]
+
+
+@dataclass
+class Opzioni:
+    qualita: str = "alta"
+    lingua: str | None = None
+    testo_incollato: str | None = None
+    griglia: int = 8
+    modello_testo: str = "large-v3-turbo"
+
+
+def _nessun_avanzamento(messaggio: str, frazione: float) -> None:
+    pass
+
+
+def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni = Opzioni(),
+            progresso: Callable[[str, float], None] = _nessun_avanzamento) -> Song:
+    """Elabora la canzone e scrive nella cartella originale.<ext>, base.mp3, voce.mp3,
+    song.json e melodia.musicxml (in tonalità reale). Ritorna la Song."""
+    sorgente, cartella = Path(sorgente), Path(cartella)
+    pesi = [p for _, p in PASSI]
+    inizi = [sum(pesi[:i]) for i in range(len(pesi))]
+
+    def passo(i: int, interno: float = 0.0) -> None:
+        progresso(PASSI[i][0], min(1.0, (inizi[i] + pesi[i] * interno) / 100))
+
+    cartella.mkdir(parents=True, exist_ok=True)
+    mix = cartella / "_mix.wav"
+    base_wav, voce_wav = cartella / "base.wav", cartella / "voce.wav"
+    try:
+        passo(0)
+        durata = audio.decodifica(sorgente, mix)
+        shutil.copyfile(sorgente, cartella / f"originale{sorgente.suffix.lower()}")
+        passo(0, 1.0)
+
+        passo(1)
+        base_wav, voce_wav = separazione.separa(
+            mix, cartella, opzioni.qualita, lambda p: passo(1, p))
+        audio.in_mp3(base_wav, cartella / "base.mp3")
+        audio.in_mp3(voce_wav, cartella / "voce.mp3")
+        passo(1, 1.0)
+
+        passo(2)
+        rit = ritmo.analizza_ritmo(base_wav)
+        passo(2, 1.0)
+
+        passo(3)
+        grezzi = accordi.riconosci_accordi(mix)
+        passo(3, 1.0)
+
+        passo(4)
+        if opzioni.testo_incollato:
+            parole, a_capo = testo.allinea_con_righe(
+                voce_wav, opzioni.testo_incollato, opzioni.lingua, opzioni.modello_testo)
+        else:
+            parole = testo.trascrivi(voce_wav, opzioni.lingua, opzioni.modello_testo)
+            a_capo = None
+        passo(4, 1.0)
+
+        passo(5)
+        t, f0, conf = melodia.altezza(voce_wav)
+        note = melodia.segmenta(t, f0, conf)
+        passo(5, 1.0)
+
+        passo(6)
+        # un solo ritmo esteso all'indietro: riferimento unico per accordi, righe e note
+        inizi_canto = [n.inizio for n in note[:1]] + [p.inizio for p in parole[:1]]
+        if inizi_canto:
+            rit = ritmo.estendi_indietro(rit, min(inizi_canto))
+        puliti = accordi.pulisci_accordi(grezzi, rit)
+        tono = tonalita.stima_tonalita(puliti, note)
+        righe = aggancio.componi_righe(testo.in_righe(parole, a_capo), puliti, rit)
+        titolo = sorgente.stem
+        song = Song(modello.VERSIONE, re.sub(r"\W+", "-", titolo.lower()).strip("-") or "canzone",
+                    titolo, "", durata, tono, rit, puliti, parole, righe, note, opzioni.griglia)
+        modello.salva_json(song, cartella / "song.json")
+        (cartella / "melodia.musicxml").write_text(
+            spartito.musicxml(song, "concert"), encoding="utf-8")
+        passo(6, 1.0)
+    finally:
+        for f in (mix, base_wav, voce_wav):
+            Path(f).unlink(missing_ok=True)
+    progresso(PASSI[-1][0], 1.0)
+    return song

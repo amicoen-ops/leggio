@@ -3,3 +3,8 @@ pc/prove/risultati/
 __pycache__/
 *.wav
 .superpowers/
+.venv/
+pc/modelli/
+*.mp3
+*.egg-info/
+.pytest_cache/

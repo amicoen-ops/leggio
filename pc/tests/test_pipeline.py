@@ -54,7 +54,8 @@ def finti(monkeypatch):
         progresso(1.0)
         y, sr = sf.read(str(voce))
         a, b = cartella / "voce_solista.wav", cartella / "cori.wav"
-        sf.write(str(a), y, sr)
+        # livelli diversi: i test controllano quale file finisce in quale mp3
+        sf.write(str(a), y * 0.1, sr)
         sf.write(str(b), y, sr)
         return a, b
 
@@ -63,7 +64,7 @@ def finti(monkeypatch):
         progresso(1.0)
         y, sr = sf.read(str(base))
         a, b = cartella / "sax.wav", cartella / "base_senza_sax.wav"
-        sf.write(str(a), y, sr)
+        sf.write(str(a), y * 0.1, sr)
         sf.write(str(b), y, sr)
         return a, b
 
@@ -449,7 +450,18 @@ def test_veloce_togli_sax_tre_tracce_e_melodia_da_voce(tmp_path, mix, finti):
     assert finti["voce_melodia"] == "voce.wav"
 
 
-def test_melodia_e_testo_da_solista(tmp_path, mix, finti):
+def test_melodia_e_testo_da_voce_intera_per_scelta(tmp_path, mix, finti):
+    # Task 4: con la voce solista la melodia peggiorava su 3 canzoni su 3 (vedi il confronto)
+    assert pipeline.MELODIA_DA_SOLISTA is False
+    elabora(mix, tmp_path / "c", Opzioni(togli_sax=True))
+    assert finti["cori"] == "voce.wav"  # i cori si separano lo stesso, per il mixer
+    assert finti["voce_melodia"] == "voce.wav" and finti["voce_testo"] == "voce.wav"
+    assert finti["base_ritmo"] == "base.wav"
+    assert finti["audio_accordi"] == "_mix.wav"  # mai base_senza_sax.wav
+
+
+def test_melodia_e_testo_da_solista_se_costante_vera(tmp_path, mix, finti, monkeypatch):
+    monkeypatch.setattr(pipeline, "MELODIA_DA_SOLISTA", True)
     elabora(mix, tmp_path / "c", Opzioni(togli_sax=True))
     assert finti["voce_melodia"] == "voce_solista.wav"
     assert finti["voce_testo"] == "voce_solista.wav"  # Whisper
@@ -459,7 +471,8 @@ def test_melodia_e_testo_da_solista(tmp_path, mix, finti):
     assert finti["voce_testo"] == "voce_solista.wav"  # allineamento
 
 
-def test_lrclib_allinea_su_solista(tmp_path, mix, finti, monkeypatch):
+def test_lrclib_allinea_su_solista_se_costante_vera(tmp_path, mix, finti, monkeypatch):
+    monkeypatch.setattr(pipeline, "MELODIA_DA_SOLISTA", True)
     visto = {}
 
     def allinea(voce, *a, **k):
@@ -470,12 +483,6 @@ def test_lrclib_allinea_su_solista(tmp_path, mix, finti, monkeypatch):
     _lrc(finti, [3.0], [3.0])
     elabora(mix, tmp_path / "c")
     assert visto["voce"] == "voce_solista.wav"
-
-
-def test_melodia_da_voce_se_costante_falsa(tmp_path, mix, finti, monkeypatch):
-    monkeypatch.setattr(pipeline, "MELODIA_DA_SOLISTA", False)
-    elabora(mix, tmp_path / "c")
-    assert finti["voce_melodia"] == "voce.wav" and finti["voce_testo"] == "voce.wav"
 
 
 def test_peso_cori_mancante_solo_se_serve(tmp_path, monkeypatch):
@@ -532,3 +539,19 @@ def test_cli_togli_sax(tmp_path, mix, monkeypatch, capsys):
     assert main(["elabora", str(mix), "--out", str(tmp_path / "o"), "--togli-sax"]) == 0
     assert visto["opzioni"].togli_sax is True
     assert "Tracce: base, voce solista, cori" in capsys.readouterr().out
+
+
+def _rms_mp3(p):
+    from leggio import audio
+    wav = p.with_suffix(".prova.wav")
+    audio.decodifica(p, wav)
+    y, _ = sf.read(str(wav))
+    return float(np.sqrt(np.mean(np.square(y))))
+
+
+def test_mp3_delle_tracce_nel_file_giusto(tmp_path, mix, finti):
+    elabora(mix, tmp_path / "c", Opzioni(togli_sax=True))
+    c = tmp_path / "c"
+    # i finti scrivono la traccia principale a 0,1 e il resto a 1
+    assert _rms_mp3(c / "cori.mp3") > 5 * _rms_mp3(c / "voce_solista.mp3")
+    assert _rms_mp3(c / "base_senza_sax.mp3") > 5 * _rms_mp3(c / "sax.mp3")

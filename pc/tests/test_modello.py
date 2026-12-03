@@ -103,3 +103,9 @@ def test_song_json_vecchio_senza_tracce(tmp_path):
     d2 = s.to_dict()
     d2.pop("tracce")
     assert d2 == d
+
+
+def test_traccia_senza_volume_vale_uno():
+    from leggio.modello import Traccia
+    t = Traccia.from_dict({"id": "base", "nome": "Base", "file": "base.mp3"})
+    assert t.volume == 1.0

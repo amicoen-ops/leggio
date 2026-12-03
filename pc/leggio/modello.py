@@ -119,7 +119,7 @@ class Traccia:
 
     @classmethod
     def from_dict(cls, d: dict) -> "Traccia":
-        return cls(d["id"], d["nome"], d["file"], d["volume"])
+        return cls(d["id"], d["nome"], d["file"], float(d.get("volume", 1.0)))
 
 
 def tracce_predefinite(cori: bool, sax: bool) -> list[Traccia]:

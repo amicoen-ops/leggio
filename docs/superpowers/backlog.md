@@ -37,3 +37,9 @@ Raccolte alla chiusura del piano 1 (motore). In ordine di priorità.
 - **Separazione "alta"**: il guadagno d'ingresso 0,5 non è stato verificato su audio reale.
 - **Allineamento**: quello in italiano è provato solo su due canzoni.
 - **Licenza RMVPE**: il codice non ha licenza. L'utente ha scelto di lasciarlo così (vedi `THIRD_PARTY.md`).
+
+## Dal mixer (revisione finale, 2026-12-03)
+
+- Se una nuova versione di audio-separator rinomina gli stem, `_separa_pezzo` dà `RuntimeError` ("Errore imprevisto"): trasformarlo in `ErroreLeggio` con un suggerimento sulla versione.
+- In qualità veloce la barra dà il 35% a "Separo la voce" e salta subito il 22% dei cori: si potrebbero ripesare i passi per qualità.
+- Su Venus il modello karaoke mette la voce principale nei cori: con i cori al 30% la cantante resta udibile. Valutare all'ascolto un altro modello o un volume predefinito diverso.

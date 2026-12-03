@@ -15,8 +15,10 @@ PASSI = [("Preparo l'audio", 2), ("Separo la voce", 35), ("Separo i cori", 22),
          ("Tolgo il sax", 8), ("Cerco il tempo", 4), ("Riconosco gli accordi", 6),
          ("Trascrivo il testo", 13), ("Leggo la melodia", 8), ("Scrivo lo spartito", 2)]
 
-# True: melodia e testo si leggono dalla voce solista (senza i cori) quando i cori ci sono
-MELODIA_DA_SOLISTA = True
+# True: melodia e testo si leggono dalla voce solista (senza i cori) quando i cori ci sono.
+# False dopo la prova del Task 4 (docs/prove/2026-12-confronto-modelli.md): con la solista le note
+# calavano del 14-71% su 3 canzoni su 3 e su Venus il testo LRCLIB veniva scartato
+MELODIA_DA_SOLISTA = False
 
 _log = logging.getLogger("leggio.pipeline")
 

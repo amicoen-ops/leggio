@@ -8,8 +8,8 @@ Prende un file audio (mp3, wav, m4a... qualunque cosa legga ffmpeg) e prepara un
 - `base.mp3` e `voce.mp3`: la canzone senza voce e la sola voce;
 - `voce_solista.mp3` e `cori.mp3`: la voce divisa in solista e cori (solo in qualità normale, non con `--veloce`);
 - `sax.mp3` e `base_senza_sax.mp3`: il sax e la base senza sax (solo con `--togli-sax`);
-- in `song.json` il campo `tracce` elenca le tracce del mixer con i volumi iniziali (base 1, cori 0,3, voce solista e sax 0);
 - `song.json`: tonalità, tempo, accordi, parole con i tempi, righe di testo con gli accordi sopra le parole (e righe solo strumentali), note della melodia;
+- in `song.json` il campo `tracce` elenca le tracce del mixer con i volumi iniziali (base e base senza sax 1, cori 0,3, voce solista, voce e sax 0; in qualità veloce non ci sono i cori e la voce resta intera); i file da usare sono quelli elencati qui, non tutti gli mp3 della cartella (una rielaborazione nella stessa cartella può lasciare file vecchi);
 - `melodia.musicxml`: lo spartito della melodia con accordi e sillabe, in tonalità reale (Concert pitch);
 - `testo.lrc` (o `testo.txt`): il testo trovato online, se c'è. Resta solo sul PC.
 
@@ -72,7 +72,7 @@ python -m leggio elabora canzone.mp3 --out prove/risultati/canzone --veloce --li
 ```
 
 - `--veloce`: separazione più rapida e meno precisa (circa 3-4 minuti a canzone invece di 14-17 su CPU, contando la sola separazione della voce; i cori non si separano).
-- `--togli-sax`: separa anche il sax (tracce `sax.mp3` e `base_senza_sax.mp3`); aggiunge circa 4-5 minuti a una canzone di 4 minuti. I cori (qualità normale) ne aggiungono circa 10-14; la separazione della voce resta di 14-17. Totale in qualità normale con sax: circa 30-35 minuti. Sono stime sul PC dell'utente, da sostituire con le misure della prova reale.
+- `--togli-sax`: separa anche il sax (tracce `sax.mp3` e `base_senza_sax.mp3`). Tempi misurati su questo container (4 CPU, senza GPU) con Mr. Saxobeat (3:15), qualità normale e `--togli-sax`: voce 723 s, cori 753 s, sax 145 s, tempo 21 s, accordi 1 s, testo 100 s, melodia 30 s; totale 29:35 (1776 s, circa 9 volte la durata). Il tempo cresce in proporzione alla durata: voce e cori circa 3,6-3,9 volte la durata ciascuno (cori misurati anche su Venus e Heart of Glass), sax circa 0,75-0,9 volte. Per una canzone di 4 minuti, qui: voce circa 15 minuti, cori circa 15, sax circa 3, il resto circa 2-3; totale circa 36 minuti (33 senza `--togli-sax`). Un PC con 8 o più core dovrebbe essere 1,5-3 volte più veloce (stima, non misura); con una scheda video Nvidia la separazione scende molto.
 - `--lingua it`: forza la lingua del testo (predefinita: riconoscimento automatico).
 - `--testo file.txt`: testo da allineare, una riga per verso.
 - `--senza-internet`: non cerca il testo su LRCLIB; lo ricava dalla voce.
@@ -90,7 +90,7 @@ Test automatici (modelli sostituiti da finti, pochi secondi): `python -m pytest 
 
 1. `audio.decodifica` porta tutto a WAV 44,1 kHz stereo; `testo_online.leggi_tag` legge titolo e artista (ffmpeg, formato ffmetadata).
 2. `separazione.separa` (Mel-Band RoFormer in qualità alta, htdemucs in veloce) dà base e voce; si salvano in mp3.
-   Poi `separazione.separa_cori` divide la voce in `voce_solista` e `cori` (solo in alta) e `separazione.togli_sax` divide la base in `sax` e `base_senza_sax` (solo con `--togli-sax`); `song.tracce` viene da `modello.tracce_predefinite`. Melodia e testo (allineamento LRCLIB, testo incollato, Whisper) usano `voce_solista.wav` se i cori ci sono e `pipeline.MELODIA_DA_SOLISTA` è vera, altrimenti `voce.wav`; il ritmo si legge da `base.wav`; gli accordi restano sul mix originale (`_mix.wav`), anche con `--togli-sax`: togliere il sax non cambia gli accordi.
+   Poi `separazione.separa_cori` divide la voce in `voce_solista` e `cori` (solo in alta) e `separazione.togli_sax` divide la base in `sax` e `base_senza_sax` (solo con `--togli-sax`); `song.tracce` viene da `modello.tracce_predefinite`. Melodia e testo (allineamento LRCLIB, testo incollato, Whisper) usano `voce.wav` (la voce intera): `pipeline.MELODIA_DA_SOLISTA` è falsa dopo la prova del Task 4, perché con `voce_solista.wav` le note calavano del 14-71% su 3 canzoni su 3 e su Venus il testo LRCLIB veniva scartato (dettagli in `docs/prove/2026-12-confronto-modelli.md`); con la costante vera si userebbe la solista quando i cori ci sono; il ritmo si legge da `base.wav`; gli accordi restano sul mix originale (`_mix.wav`), anche con `--togli-sax`: togliere il sax non cambia gli accordi.
 3. `ritmo.analizza_ritmo` (madmom, con correzione del tempo doppio) sulla base.
 4. `accordi.riconosci_accordi` (BTC large_voca) sul mix originale.
 5. Testo sulla voce: `testo.allinea_con_righe` sul testo incollato; altrimenti (se `Opzioni.testo_online`) `testo_online.cerca_testo` + `testo_online.allinea_testo`; altrimenti `testo.trascrivi`. `song.json` registra la fonte in `fonte_testo` («incollato», «lrclib», «voce»; predefinito «voce» per i file vecchi).

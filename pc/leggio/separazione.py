@@ -96,7 +96,8 @@ def _separa_a_pezzi(wav: Path, lavoro: str,
     inizi = list(range(0, max(totale - sovr, 1), passo))
 
     principale_tot = np.zeros_like(audio)
-    resto_tot = np.zeros_like(audio)
+    # per sottrazione il resto si calcola alla fine: niente buffer inutile
+    resto_tot = None if lavoro in PER_SOTTRAZIONE else np.zeros_like(audio)
     cartella = Path(tempfile.mkdtemp(prefix="leggio_sep_"))
     try:
         sep = _crea_separatore(lavoro, cartella)
@@ -117,7 +118,7 @@ def _separa_a_pezzi(wav: Path, lavoro: str,
                 k = min(sovr, n)
                 peso[n - k:] *= np.linspace(1.0, 0.0, k, dtype=np.float32)
             principale_tot[inizio:inizio + n] += v[:n] * peso[:, None]
-            if b is not None:
+            if b is not None and resto_tot is not None:
                 b = b / GUADAGNO_INGRESSO
                 resto_tot[inizio:inizio + n] += b[:n] * peso[:, None]
             # l'ultimo 5% e' la scrittura dei file
@@ -136,13 +137,20 @@ def _separa_e_scrivi(wav: Path, cartella: Path, lavoro: str, nomi: tuple[str, st
     wav, cartella = Path(wav), Path(cartella)
     cartella.mkdir(parents=True, exist_ok=True)
     principale, resto, sr = _separa_a_pezzi(wav, lavoro, progresso)
+    percorsi = (cartella / nomi[0], cartella / nomi[1])
+    if lavoro in PER_SOTTRAZIONE:
+        # WAV in virgola mobile senza guadagno: le due tracce sommate restano uguali all'ingresso
+        # anche se una delle due supera il fondo scala (i file sono intermedi, vanno in mp3)
+        sf.write(str(percorsi[0]), principale, sr, subtype="FLOAT")
+        sf.write(str(percorsi[1]), resto, sr, subtype="FLOAT")
+        progresso(1.0)
+        return percorsi
     # se i pezzi uniti superano il fondo scala, un solo guadagno uguale per le due tracce
     picco = max(float(np.max(np.abs(principale))), float(np.max(np.abs(resto))))
     if picco > 0.999:
         guadagno = 0.999 / picco
         principale = principale * guadagno
         resto = resto * guadagno
-    percorsi = (cartella / nomi[0], cartella / nomi[1])
     sf.write(str(percorsi[0]), principale, sr, subtype="PCM_16")
     sf.write(str(percorsi[1]), resto, sr, subtype="PCM_16")
     progresso(1.0)

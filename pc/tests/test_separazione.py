@@ -181,13 +181,31 @@ def _ingresso(tmp_path, secondi=10, sr=8000):
 def test_separa_cori_somma_uguale_ingresso(tmp_path, monkeypatch):
     import leggio.separazione as sez
 
-    monkeypatch.setattr(sez, "_crea_separatore", lambda l, c: _SeparatoreGenerico(c, "Vocals", 0.5))
+    monkeypatch.setattr(sez, "_crea_separatore", lambda l, c: _SeparatoreGenerico(c, "Vocals", 0.25))
     x = _ingresso(tmp_path)
     solista, cori = sez.separa_cori(tmp_path / "in.wav", tmp_path / "out")
+    assert solista.name == "voce_solista.wav" and cori.name == "cori.wav"
     s, _ = sf.read(str(solista), dtype="float32")
     c, _ = sf.read(str(cori), dtype="float32")
     assert np.allclose(s + c, x, atol=1e-3)
-    assert np.allclose(c, 0.5 * x, atol=1e-3)
+    # lo stem "(Vocals)" del karaoke e' la solista, il resto sono i cori
+    assert np.allclose(s, 0.25 * x, atol=1e-3)
+    assert np.allclose(c, 0.75 * x, atol=1e-3)
+
+
+def test_sottrazione_oltre_fondo_scala_somma_esatta(tmp_path, monkeypatch):
+    import leggio.separazione as sez
+
+    # il modello sbaglia fase: lo stem principale supera il fondo scala, il resto anche
+    monkeypatch.setattr(sez, "_crea_separatore", lambda l, c: _SeparatoreGenerico(c, "Vocals", -1.5))
+    sr = 8000
+    x = np.random.default_rng(3).uniform(-0.6, 0.6, (sr * 10, 2)).astype(np.float32)
+    sf.write(str(tmp_path / "in.wav"), x, sr)
+    solista, cori = sez.separa_cori(tmp_path / "in.wav", tmp_path / "out")
+    s, _ = sf.read(str(solista), dtype="float32")
+    c, _ = sf.read(str(cori), dtype="float32")
+    assert np.max(np.abs(c)) > 1.0
+    assert np.allclose(s + c, x, atol=1e-4)
 
 
 def test_togli_sax_sceglie_woodwinds_non_no_woodwinds(tmp_path, monkeypatch):

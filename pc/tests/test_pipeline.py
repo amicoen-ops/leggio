@@ -449,7 +449,18 @@ def test_veloce_togli_sax_tre_tracce_e_melodia_da_voce(tmp_path, mix, finti):
     assert finti["voce_melodia"] == "voce.wav"
 
 
-def test_melodia_e_testo_da_solista(tmp_path, mix, finti):
+def test_melodia_e_testo_da_voce_intera_per_scelta(tmp_path, mix, finti):
+    # Task 4: con la voce solista la melodia peggiorava su 3 canzoni su 3 (vedi il confronto)
+    assert pipeline.MELODIA_DA_SOLISTA is False
+    elabora(mix, tmp_path / "c", Opzioni(togli_sax=True))
+    assert finti["cori"] == "voce.wav"  # i cori si separano lo stesso, per il mixer
+    assert finti["voce_melodia"] == "voce.wav" and finti["voce_testo"] == "voce.wav"
+    assert finti["base_ritmo"] == "base.wav"
+    assert finti["audio_accordi"] == "_mix.wav"  # mai base_senza_sax.wav
+
+
+def test_melodia_e_testo_da_solista_se_costante_vera(tmp_path, mix, finti, monkeypatch):
+    monkeypatch.setattr(pipeline, "MELODIA_DA_SOLISTA", True)
     elabora(mix, tmp_path / "c", Opzioni(togli_sax=True))
     assert finti["voce_melodia"] == "voce_solista.wav"
     assert finti["voce_testo"] == "voce_solista.wav"  # Whisper
@@ -459,7 +470,8 @@ def test_melodia_e_testo_da_solista(tmp_path, mix, finti):
     assert finti["voce_testo"] == "voce_solista.wav"  # allineamento
 
 
-def test_lrclib_allinea_su_solista(tmp_path, mix, finti, monkeypatch):
+def test_lrclib_allinea_su_solista_se_costante_vera(tmp_path, mix, finti, monkeypatch):
+    monkeypatch.setattr(pipeline, "MELODIA_DA_SOLISTA", True)
     visto = {}
 
     def allinea(voce, *a, **k):
@@ -470,12 +482,6 @@ def test_lrclib_allinea_su_solista(tmp_path, mix, finti, monkeypatch):
     _lrc(finti, [3.0], [3.0])
     elabora(mix, tmp_path / "c")
     assert visto["voce"] == "voce_solista.wav"
-
-
-def test_melodia_da_voce_se_costante_falsa(tmp_path, mix, finti, monkeypatch):
-    monkeypatch.setattr(pipeline, "MELODIA_DA_SOLISTA", False)
-    elabora(mix, tmp_path / "c")
-    assert finti["voce_melodia"] == "voce.wav" and finti["voce_testo"] == "voce.wav"
 
 
 def test_peso_cori_mancante_solo_se_serve(tmp_path, monkeypatch):

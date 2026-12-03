@@ -271,3 +271,14 @@ def test_testo_online_riga_persa_riallineata(tmp_path, mix, finti, monkeypatch):
     song = elabora(mix, tmp_path / "c")
     assert visti == [(12 * 16000, 7.0, 12.0, "w3", "it")]
     assert [(p.testo, p.inizio) for p in song.parole] == [("w0", 3.0), ("w1", 4.0), ("w2", 5.0), ("w3", 9.2)]
+
+
+def test_errore_nell_allineamento_online_ricade_su_whisper(tmp_path, mix, finti, monkeypatch, caplog):
+    def esplode(*a, **k):
+        raise RuntimeError("allineatore rotto")
+
+    monkeypatch.setattr(pipeline.testo_online, "allinea_testo", esplode)
+    _lrc(finti, [3.0, 4.0, 5.0, 6.0], [3.0, 4.0, 5.0, 6.0])
+    song = elabora(mix, tmp_path / "c")
+    assert "trascrivi" in finti and song.fonte_testo == "voce"
+    assert "LRCLIB" in caplog.text and "allineatore rotto" in caplog.text

@@ -39,8 +39,13 @@ def _testo_da_lrclib(voce_wav: Path, cartella: Path, titolo: str | None, artista
     nome, altro = ("testo.lrc", "testo.txt") if trovato.tempi else ("testo.txt", "testo.lrc")
     (cartella / nome).write_text(testo_online.scrivi_lrc(trovato), encoding="utf-8")
     (cartella / altro).unlink(missing_ok=True)
-    parole, a_capo, controllo = testo_online.allinea_testo(
-        voce_wav, trovato, durata, opzioni.lingua, opzioni.modello_testo)
+    try:
+        parole, a_capo, controllo = testo_online.allinea_testo(
+            voce_wav, trovato, durata, opzioni.lingua, opzioni.modello_testo)
+    except Exception as e:  # il testo online è un di più: mai interrompere l'elaborazione
+        _log.warning("Non sono riuscito ad allineare il testo trovato su LRCLIB (%s): uso il "
+                     "testo ricavato dalla voce.", e)
+        return None
     if controllo is not None and not controllo.accettato:
         _log.warning("Il testo trovato su LRCLIB non corrisponde al canto: uso il testo "
                      "ricavato dalla voce.")

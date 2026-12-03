@@ -1,5 +1,6 @@
 """Test dei testi sincronizzati da LRCLIB: niente rete, HTTP finto via monkeypatch.
 I testi delle canzoni qui sono inventati."""
+import http.client as httpc
 import io
 import json
 import subprocess
@@ -112,6 +113,15 @@ def test_solo_testo_semplice(http):
     assert cerca_testo("Canzone Finta", "I Finti", 180.0) == testo_online.TestoOnline(["Riga uno", "Riga due"], None, "lrclib")
 
 
+def test_risultati_malformati_ignorati(http):
+    http["risposte"]["/api/search"] = [
+        risultato(180.0, synced=["non", "testo"], plain={"a": 1}),
+        risultato(180.0, synced=12, plain="Riga buona"),
+        "non un dizionario",
+    ]
+    assert cerca_testo("Canzone Finta", "I Finti", 180.0) == testo_online.TestoOnline(["Riga buona"], None, "lrclib")
+
+
 def test_nessun_risultato_valido(http):
     http["risposte"]["/api/search"] = [risultato(200.0), risultato(180.0, instrumental=True,
                                                                   synced=None, plain=None)]
@@ -142,6 +152,7 @@ def test_senza_artista_cerca_solo_titolo(http):
 
 @pytest.mark.parametrize("errore", [
     urllib.error.URLError("rete assente"), TimeoutError("lento"), ConnectionResetError(),
+    httpc.IncompleteRead(b""), httpc.BadStatusLine("x"), httpc.LineTooLong("riga"),
     urllib.error.HTTPError("u", 500, "errore", {}, None), b"non json {", b'"una stringa"'])
 def test_errori_di_rete_danno_none(http, errore):
     http["risposte"]["/api/get"] = errore
@@ -255,6 +266,19 @@ def test_controllo_parole_lrc_distribuite_fino_alla_riga_dopo():
     assert c.stati == ["ancora"] * 3 + ["lrc"] + ["ancora"] * 3
     assert [p.inizio for p in nuove[3:6]] == pytest.approx([31.0, 31.0 + 4 / 3, 31.0 + 8 / 3], abs=1e-3)
     assert nuove[5].fine == pytest.approx(35.0, abs=1e-3)
+
+
+def test_controllo_riga_lrc_senza_spazio_resta_in_ordine():
+    # riga 3 persa, ma la riga dopo (ancora) parte prima della fine della riga 2:
+    # le parole della riga 3 devono restare fra le vicine, con inizi crescenti
+    parole, a_capo = _parole((0.0, ["a"]), (10.0, ["b"]), (19.6, ["c", "d"]), (90.0, ["e", "f"]),
+                             (20.3, ["g"]), (30.0, ["h"]), (40.0, ["i"]))
+    nuove, _, c = controlla_righe(parole, a_capo, ["a", "b", "c d", "e f", "g", "h", "i"],
+                                  [0.0, 10.0, 19.6, 20.15, 20.3, 30.0, 40.0], 100.0, _mai)
+    assert c.stati == ["ancora"] * 3 + ["lrc"] + ["ancora"] * 3
+    inizi = [p.inizio for p in nuove]
+    assert inizi == sorted(inizi)
+    assert 20.1 <= nuove[4].inizio < nuove[5].inizio < 20.3 and nuove[5].fine <= 20.3 + 1e-9
 
 
 def test_controllo_righe_oltre_la_fine_scartate():

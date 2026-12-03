@@ -3,6 +3,7 @@
 A LRCLIB si mandano SOLO titolo, artista e durata del brano; nient'altro."""
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import statistics
@@ -29,6 +30,7 @@ MARGINE_FINESTRA = 2.0      # s prima e dopo i tempi LRC nella finestra di riall
 FINESTRA_ULTIMA_RIGA = 8.0  # s dopo il tempo atteso, per l'ultima riga
 QUOTA_RIGHE_BUONE = 0.5     # righe verificate sotto questa quota: testo scartato
 PASSO_ULTIMA_RIGA = 0.5     # s per parola, per l'ultima riga rimessa sui tempi LRC
+PASSO_MINIMO = 0.05         # s per parola, se fra le righe vicine non c'è spazio
 
 _TEMPO = re.compile(r"\[(\d+):(\d+(?:[.,]\d+)?)\]")
 _METADATO = re.compile(r"^\[([a-zA-Z#]+):(.*)\]\s*$")
@@ -118,7 +120,9 @@ def _scarica_json(percorso: str, parametri: dict) -> object | None:
     try:
         with urlopen(richiesta, timeout=TIMEOUT) as risposta:
             return json.loads(risposta.read().decode("utf-8"))
-    except (OSError, ValueError):  # URLError, HTTPError, timeout: OSError; JSON: ValueError
+    # URLError, HTTPError, timeout: OSError; risposta troncata o malformata:
+    # HTTPException (IncompleteRead, BadStatusLine, LineTooLong); JSON: ValueError
+    except (OSError, http.client.HTTPException, ValueError):
         return None
 
 
@@ -134,11 +138,12 @@ def _scegli(risultati: list, durata: float) -> TestoOnline | None:
             continue
         if scarto > TOLLERANZA_DURATA:
             continue
-        righe, tempi = leggi_lrc(r.get("syncedLyrics") or "")
+        sincronizzato, semplice = r.get("syncedLyrics"), r.get("plainLyrics")
+        righe, tempi = leggi_lrc(sincronizzato) if isinstance(sincronizzato, str) else ([], [])
         if righe:
             validi.append((False, scarto, TestoOnline(righe, tempi, "lrclib")))
             continue
-        righe = _righe_semplici(r.get("plainLyrics") or "")
+        righe = _righe_semplici(semplice) if isinstance(semplice, str) else []
         if righe:
             validi.append((True, scarto, TestoOnline(righe, None, "lrclib")))
     if not validi:
@@ -229,9 +234,7 @@ def ancore(scarti: list[float | None]) -> list[bool]:
 
 
 def _distribuisci(testi: list[str], inizio: float, tratto: float) -> list[Parola]:
-    """Parole distribuite uniformemente da `inizio` per `tratto` s (al più 1,5 s l'una)."""
-    if tratto <= 0:
-        tratto = PASSO_ULTIMA_RIGA * len(testi)
+    """Parole distribuite uniformemente da `inizio` per `tratto` s (> 0; al più 1,5 s l'una)."""
     passo = min(tratto / len(testi), DURATA_MAX_PAROLA)
     return [Parola(t, round(inizio + n * passo, 3), round(inizio + (n + 1) * passo, 3))
             for n, t in enumerate(testi)]
@@ -289,9 +292,19 @@ def controlla_righe(parole: list[Parola], a_capo: list[int], righe: list[str], t
                 finali[k], stati[k] = nuove, "riallineata"
                 prec = (tempi[k], nuove[0].inizio - tempi[k])
                 continue
+        testi = righe[k].split()
         inizio = max(atteso, fine_prec)
-        tratto = (succ - inizio) if k + 1 < n else 0.0
-        finali[k], stati[k] = _distribuisci(righe[k].split(), inizio, tratto), "lrc"
+        if k + 1 < n:
+            tratto = succ - inizio
+            if tratto < PASSO_MINIMO * len(testi):
+                # niente spazio fra la riga prima e la dopo: parole strette subito prima
+                # della riga dopo, senza partire prima dell'ultima parola della riga prima
+                inizio_prec = next((f[-1].inizio for f in reversed(finali[:k]) if f), 0.0)
+                inizio = max(inizio_prec, succ - PASSO_MINIMO * len(testi))
+                tratto = max(succ - inizio, 0.001 * len(testi))
+        else:
+            tratto = PASSO_ULTIMA_RIGA * len(testi)
+        finali[k], stati[k] = _distribuisci(testi, inizio, tratto), "lrc"
     valutate = [st for st in stati if st != "fuori"]
     verificate = sum(st in ("ancora", "riallineata") for st in valutate)
     controllo = Controllo(scarti, stati, bool(valutate) and verificate >= QUOTA_RIGHE_BUONE * len(valutate))

@@ -17,6 +17,9 @@ import soundfile as sf
 CARTELLA_MODELLI = Path(__file__).resolve().parents[1] / "modelli" / "separatori"
 PEZZO_S = 60.0
 SOVRAPPOSIZIONE_S = 4.0
+# i pezzi entrano nel modello a meta' volume (guadagno unico, poi raddoppiato): cosi' le tracce
+# separate non superano il fondo scala e la soglia 1.0 non le scala mai
+GUADAGNO_INGRESSO = 0.5
 
 # qualita -> nome del modello in audio-separator
 MODELLI = {"alta": "vocals_mel_band_roformer.ckpt", "veloce": "htdemucs.yaml"}
@@ -29,7 +32,10 @@ def _crea_separatore(qualita: str, cartella_uscita: Path):
     if qualita == "alta":
         kw["mdxc_params"] = {"segment_size": 256, "override_model_segment_size": False,
                              "batch_size": 1, "overlap": 2, "pitch_shift": 0}
+    # soglia 1.0 (il massimo): audio-separator non deve cambiare il volume di un singolo pezzo,
+    # darebbe scalini di livello tra un pezzo e l'altro
     sep = Separator(output_dir=str(cartella_uscita), output_format="WAV", log_level=40,
+                    normalization_threshold=1.0,
                     model_file_dir=str(CARTELLA_MODELLI), **kw)
     sep.load_model(MODELLI[qualita])
     return sep
@@ -78,8 +84,9 @@ def separa(wav: Path, cartella: Path, qualita: str = "alta",
         for i, inizio in enumerate(inizi):
             fine = min(inizio + lunghezza, totale)
             pezzo_wav = lavoro / "pezzo.wav"
-            sf.write(str(pezzo_wav), audio[inizio:fine], sr, subtype="FLOAT")
+            sf.write(str(pezzo_wav), audio[inizio:fine] * GUADAGNO_INGRESSO, sr, subtype="FLOAT")
             v, b = _separa_pezzo(sep, pezzo_wav, lavoro)
+            v, b = v / GUADAGNO_INGRESSO, b / GUADAGNO_INGRESSO
             pezzo_wav.unlink(missing_ok=True)
             n = min(len(v), fine - inizio)
             # dissolvenza lineare nelle zone condivise con il pezzo prima e con quello dopo
@@ -94,6 +101,12 @@ def separa(wav: Path, cartella: Path, qualita: str = "alta",
             base_tot[inizio:inizio + n] += b[:n] * peso[:, None]
             # l'ultimo 5% e' la scrittura dei file
             progresso(0.95 * (i + 1) / len(inizi))
+        # se i pezzi uniti superano il fondo scala, un solo guadagno uguale per tutto il brano
+        picco = max(float(np.max(np.abs(voce_tot))), float(np.max(np.abs(base_tot))))
+        if picco > 0.999:
+            guadagno = 0.999 / picco
+            voce_tot *= guadagno
+            base_tot *= guadagno
         base_wav, voce_wav = cartella / "base.wav", cartella / "voce.wav"
         sf.write(str(base_wav), base_tot, sr, subtype="PCM_16")
         sf.write(str(voce_wav), voce_tot, sr, subtype="PCM_16")

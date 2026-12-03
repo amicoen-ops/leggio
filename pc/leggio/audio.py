@@ -18,7 +18,7 @@ def _ffmpeg(argomenti: list[str]) -> subprocess.CompletedProcess:
     # ffmpeg viene dal pacchetto imageio-ffmpeg: non serve installarlo a mano
     exe = imageio_ffmpeg.get_ffmpeg_exe()
     return subprocess.run([exe, "-y", "-loglevel", "error", *argomenti],
-                          capture_output=True, text=True)
+                          capture_output=True, encoding="utf-8", errors="replace")
 
 
 def decodifica(sorgente: Path, dest_wav: Path) -> float:

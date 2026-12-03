@@ -43,3 +43,15 @@ Raccolte alla chiusura del piano 1 (motore). In ordine di priorità.
 - Se una nuova versione di audio-separator rinomina gli stem, `_separa_pezzo` dà `RuntimeError` ("Errore imprevisto"): trasformarlo in `ErroreLeggio` con un suggerimento sulla versione.
 - In qualità veloce la barra dà il 35% a "Separo la voce" e salta subito il 22% dei cori: si potrebbero ripesare i passi per qualità.
 - Su Venus il modello karaoke mette la voce principale nei cori: con i cori al 30% la cantante resta udibile. Valutare all'ascolto un altro modello o un volume predefinito diverso.
+
+## Dall'interfaccia (piano 2, revisione finale, 2026-12-03)
+
+- Accordi: in Do un Si bemolle viene scritto «A#» invece di «Bb» (`pipeline.scrivi_nella_tonalita` / `armonia`): da correggere subito dopo il piano 2.
+- Telefono in orizzontale: una riga molto lunga (più di circa 12 parole) va a capo e può coprire in parte la riga prima o dopo.
+- Non provato su dispositivi veri (Android Chrome, iPad Safari): barre del browser, aree sicure, schermo acceso con il video su HTTP, latenza Bluetooth (`ctx.outputLatency` non usata).
+- Lettore: mentre carica una nuova canzone tiene in memoria anche la vecchia; uscire durante lo scaricamento non annulla i download; 4 tracce di 4 minuti occupano circa 370 MB (telefoni vecchi).
+- Riga strumentale subito dopo un'altra riga strumentale: la seconda ha durata zero (dividere lo spazio).
+- `mixer.json` scritto senza file temporaneo; muto non salvato.
+- Server: il limite di 200 MB si controlla solo dopo che Starlette ha ricevuto tutto il file; song.json rovinato dà errore 500 nel dettaglio.
+- Polling: se il primo controllo dopo un caricamento fallisce, l'aggiornamento non parte.
+- Test: playwright non è in un extra di pyproject; l'e2e usa attese fisse.

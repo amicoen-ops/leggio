@@ -1,5 +1,7 @@
 # Il motore (Leggio, parte 1)
 
+Per suonare le canzoni elaborate sul tablet: [l'interfaccia (parte 2)](interfaccia.md).
+
 ## Cosa fa
 
 Prende un file audio (mp3, wav, m4a... qualunque cosa legga ffmpeg) e prepara una cartella con tutto ciò che serve per suonare la canzone:

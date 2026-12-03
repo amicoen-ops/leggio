@@ -19,6 +19,7 @@ import { Correttore } from "./intonazione.js";
 
 const BLOCCO_SCRIPT = 4096;   // campioni per chiamata del ScriptProcessor
 const MARGINE_SVEGLIA = 0.005; // s dopo l'evento, per il timer
+const DURATA_CLIC = 0.05;      // s di ogni click del conteggio
 
 const TRACCE_VECCHIE = [
   { id: "base", file: "base.mp3", volume: 1.0 },
@@ -100,10 +101,13 @@ export class Lettore {
     this._storia = [];           // tratti appena finiti: si sentono ancora per la latenza
     this._sveglia = null;
     this._suFine = [];
+    this._clic = [];             // oscillatori del conteggio programmati
+    this._chiuso = false;
   }
 
   // Scarica e decodifica tutte le tracce; prima non si suona.
   async carica(tracce) {
+    if (this._chiuso) return;
     this.pausa();
     if (!this._preparaCorrettore) this._preparaCorrettore = creaCorrettore(this.ctx);
     const scaricate = await Promise.all(tracce.map(async (t) => {
@@ -118,6 +122,7 @@ export class Lettore {
       return { t, buffer };
     }));
     this._correttore = await this._preparaCorrettore;
+    if (this._chiuso) return;
     this.intonazioneCorretta = !!this._correttore;
     for (const vecchia of this._tracce) vecchia.gain.disconnect();
     this._tracce = scaricate.map(({ t, buffer }) => {
@@ -137,6 +142,8 @@ export class Lettore {
   get inRiproduzione() { return this._tratto !== null; }
   get velocitaAttuale() { return this._v; }
   get loopAttuale() { return this._loop ? { ...this._loop } : null; }
+  // Secondi tra la partenza delle sorgenti e il suono in uscita (correttore d'intonazione).
+  get latenzaUscita() { return this._latenza(); }
 
   // Secondi della canzone che si sentono adesso.
   get tempo() {
@@ -146,12 +153,13 @@ export class Lettore {
     return this._posizioneA(this.ctx.currentTime - this._latenza());
   }
 
-  play() {
+  // quando: istante del contesto in cui partire (conteggio d'attacco); senza, subito.
+  play(quando) {
     if (this._tratto || !this._tracce.length) return;
     if (this.ctx.state === "suspended" && this.ctx.resume) this.ctx.resume();
     let da = this._fermo;
     if (da >= this._durata) da = 0;
-    this._riparti(da);
+    this._riparti(da, quando);
   }
 
   pausa() {
@@ -214,6 +222,51 @@ export class Lettore {
 
   // cb() quando la canzone arriva alla fine (non quando il loop riparte).
   suFine(cb) { this._suFine.push(cb); }
+
+  // Click breve del conteggio all'istante `quando` del contesto (forte = più acuto).
+  clic(quando, forte = false) {
+    if (this._chiuso) return;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.frequency.value = forte ? 1760 : 1320;
+    g.gain.value = 0.6;
+    o.connect(g);
+    g.connect(this.ctx.destination);
+    o.start(quando);
+    o.stop(quando + DURATA_CLIC);
+    o.onended = () => { g.disconnect(); this._clic = this._clic.filter((x) => x.o !== o); };
+    this._clic.push({ o, g });
+  }
+
+  annullaClic() {
+    const ora = this.ctx.currentTime;
+    for (const { o, g } of this._clic) {
+      try { o.stop(ora); } catch { /* già fermato */ }
+      g.disconnect();
+    }
+    this._clic = [];
+  }
+
+  // Chiude il lettore: ferma tutto, scollega i nodi, lascia i buffer, chiude il contesto.
+  async chiudi() {
+    if (this._chiuso) return;
+    this._chiuso = true;
+    this._fermaTutto();
+    this.annullaClic();
+    for (const t of this._tracce) t.gain.disconnect();
+    this._tracce = [];
+    this._durata = 0;
+    this._fermo = 0;
+    this._loop = null;
+    this._suFine = [];
+    this._mix.disconnect();
+    if (this._correttore) this._correttore.nodo.disconnect();
+    this._correttore = null;
+    this._correttoreInUso = false;
+    if (this.ctx.close && this.ctx.state !== "closed") {
+      try { await this.ctx.close(); } catch { /* già chiuso */ }
+    }
+  }
 
   // --- interno
 
@@ -280,13 +333,13 @@ export class Lettore {
     if (tr.conLoop) tr.seguente = this._nuovoTratto(tr.fine, this._loop.a);
   }
 
-  _riparti(offset) {
+  _riparti(offset, quando) {
     const ora = this.ctx.currentTime;
     const prima = this._tratto;
     this._fermaSorgenti(ora);
     // il tratto vecchio si sente ancora per la latenza del correttore
     if (prima) this._ricorda(prima);
-    this._tratto = this._nuovoTratto(ora, offset);
+    this._tratto = this._nuovoTratto(quando > ora ? quando : ora, offset);
     this._programmaSeguente(this._tratto);
     this._programmaSveglia();
   }

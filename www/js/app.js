@@ -1,21 +1,10 @@
-// Router a viste: l'hash sceglie cosa mostrare. Task 7 sostituisce il segnaposto di Suona.
+// Router a viste: l'hash sceglie cosa mostrare. Ogni vista ritorna la funzione che la
+// chiude (audio, timer, fotogrammi, schermo acceso), chiamata al cambio di hash.
 import { mostraLibreria } from "./libreria.js";
+import { mostraSuona } from "./suona.js";
 
 const radice = document.getElementById("app");
 let chiudi = null;
-
-function mostraSuona(contenitore, id) {
-  contenitore.innerHTML = "";
-  const p = document.createElement("p");
-  p.className = "segnaposto";
-  p.textContent = "Vista Suona in arrivo";
-  const a = document.createElement("a");
-  a.className = "tasto";
-  a.href = "#/";
-  a.textContent = "Torna alla libreria";
-  contenitore.append(p, a);
-  return () => {};
-}
 
 function vai() {
   if (chiudi) chiudi();

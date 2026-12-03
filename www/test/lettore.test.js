@@ -34,6 +34,17 @@ function contestoFinto({ durata = 60, scriptProcessor = false } = {}) {
       return b;
     },
   };
+  ctx.oscillatori = [];
+  ctx.chiuso = false;
+  ctx.createOscillator = () => {
+    const o = nodo("oscillatore");
+    o.frequency = { value: 440 };
+    o.start = (when = 0) => { o.avvio = when; };
+    o.stop = (when = 0) => { o.fine = when; };
+    ctx.oscillatori.push(o);
+    return o;
+  };
+  ctx.close = async () => { ctx.chiuso = true; };
   if (scriptProcessor) {
     ctx.createScriptProcessor = (n, i, o) => { const p = nodo("processore"); p.dimensione = n; return p; };
   }
@@ -357,4 +368,68 @@ test("con il correttore il tempo segue l'audio in ritardo, ma due salti veloci s
   circa(l.tempo, 5 - lat * 0.5); // si sente ancora il tratto di prima
   timer.scorri(11);
   circa(l.tempo, 1 + (1 - lat) * 0.5);
+});
+
+test("play(quando): tutte le tracce partono all'istante dato, il tempo aspetta", async () => {
+  const { ctx, timer, l } = await pronto();
+  l.vaiA(4);
+  timer.scorri(1);
+  l.play(3);
+  partonoInsieme(ctx.sorgenti, 3, 3, 4);
+  circa(l.tempo, 4);
+  timer.scorri(2);
+  circa(l.tempo, 4);
+  timer.scorri(5);
+  circa(l.tempo, 6);
+  // pausa prima della partenza: resta al punto di partenza, nessuna sorgente viva
+  l.pausa();
+  l.play(ctx.currentTime + 2);
+  l.pausa();
+  circa(l.tempo, 6);
+  assert.equal(vive(ctx, ctx.currentTime + 3).length, 0);
+  // un istante passato vale come adesso
+  l.play(0);
+  partonoInsieme(ctx.sorgenti.slice(-3), 3, 5, 6);
+});
+
+test("clic: oscillatore breve all'istante dato, annullaClic lo ferma", async () => {
+  const { ctx, l } = await pronto();
+  l.clic(2, true);
+  l.clic(2.5, false);
+  assert.equal(ctx.oscillatori.length, 2);
+  const [a, b] = ctx.oscillatori;
+  assert.equal(a.avvio, 2);
+  assert.ok(a.fine > 2 && a.fine <= 2.1);
+  assert.ok(a.frequency.value > b.frequency.value, "il primo click è più acuto");
+  assert.equal(a.uscite[0].tipo, "gain");
+  assert.deepEqual(a.uscite[0].uscite, [ctx.destination]);
+  ctx.currentTime = 1;
+  l.annullaClic();
+  assert.equal(a.fine, 1);
+  assert.equal(b.fine, 1);
+});
+
+test("chiudi: ferma tutto, scollega i nodi, lascia i buffer e chiude il contesto", async () => {
+  const { ctx, timer, l } = await pronto({ scriptProcessor: true });
+  l.velocita(0.7);
+  l.play();
+  l.clic(5, true);
+  timer.scorri(2);
+  const gains = ctx.sorgenti.slice(0, 3).map((s) => s.uscite[0]);
+  const mixer = gains[0].uscite[0];
+  const proc = mixer.uscite[0];
+  await l.chiudi();
+  assert.equal(ctx.chiuso, true);
+  assert.equal(l.inRiproduzione, false);
+  assert.equal(vive(ctx, 2).length, 0);
+  assert.equal(ctx.oscillatori[0].fine, 2);
+  for (const g of gains) assert.deepEqual(g.uscite, []);
+  assert.deepEqual(mixer.uscite, []);
+  assert.deepEqual(proc.uscite, []);
+  assert.equal(l.durata, 0);
+  assert.equal(timer.quanti, 0, "nessun timer resta attivo");
+  // dopo la chiusura non suona più e una seconda chiusura non fa danni
+  l.play();
+  assert.equal(l.inRiproduzione, false);
+  await l.chiudi();
 });

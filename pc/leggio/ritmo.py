@@ -28,7 +28,8 @@ def metro_da_battiti(beats: list[float], downbeats: list[float], predefinito: in
 def dimezza_se_veloce(ritmo: Ritmo, soglia: float = SOGLIA_BPM) -> Ritmo:
     """Se il tempo supera la soglia, tiene un battito su due e dimezza i bpm.
 
-    Sceglie la fase che conserva più tempi forti. I tempi forti restano gli stessi."""
+    Sceglie la fase che conserva più tempi forti. I tempi forti restano gli stessi, salvo il caso di battute di 2 battiti
+    (metro < 3): allora se ne tiene uno su due e il metro raddoppia."""
     if ritmo.bpm <= soglia or len(ritmo.beats) < 2:
         return ritmo
     beats = ritmo.beats
@@ -40,8 +41,13 @@ def dimezza_se_veloce(ritmo: Ritmo, soglia: float = SOGLIA_BPM) -> Ritmo:
 
     fase = min((0, 1), key=persi)
     nuovi = beats[fase::2]
-    return replace(ritmo, bpm=ritmo.bpm / 2, beats=nuovi,
-                   metro=metro_da_battiti(nuovi, ritmo.downbeats, max(1, ritmo.metro // 2)))
+    downbeats = list(ritmo.downbeats)
+    metro = metro_da_battiti(nuovi, downbeats, max(1, ritmo.metro // 2))
+    if metro < 3 and len(downbeats) >= 2:
+        # battute di 2 battiti: si tiene un tempo forte su due (fase: il primo)
+        downbeats = downbeats[::2]
+        metro = metro_da_battiti(nuovi, downbeats, metro * 2)
+    return replace(ritmo, bpm=ritmo.bpm / 2, beats=nuovi, downbeats=downbeats, metro=metro)
 
 
 def analizza_ritmo(base_wav: Path) -> Ritmo:

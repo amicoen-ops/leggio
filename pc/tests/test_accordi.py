@@ -56,3 +56,12 @@ def test_vuoto_e_senza_battiti():
     assert pulisci_accordi([], _ritmo()) == []
     g = [Accordo(0.0, 1.0, "C")]
     assert pulisci_accordi(g, Ritmo(0, [], [], 4)) == g
+
+
+def test_corto_dopo_l_aggancio_fuso():
+    # beat irregolare (2,0 poi 2,4): G dura 0,55 s prima dell'aggancio ma 0,4 s dopo
+    beats = [0.0, 0.5, 1.0, 1.5, 2.0, 2.4, 3.0, 3.5, 4.0, 4.5, 5.0]
+    r = Ritmo(120, beats, [0.0], 4)
+    g = [Accordo(0.0, 1.9, "C"), Accordo(1.9, 2.45, "G"), Accordo(2.45, 5.0, "D")]
+    out = pulisci_accordi(g, r)
+    assert [(a.inizio, a.fine, a.simbolo) for a in out] == [(0.0, 2.4, "C"), (2.4, 5.0, "D")]

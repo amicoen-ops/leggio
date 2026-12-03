@@ -37,10 +37,32 @@ def stima_tonalita(accordi: list[Accordo], note: list[Nota]) -> str:
     if istogramma.sum() <= 0 or np.ptp(istogramma) == 0:
         return "C"
 
-    migliore, punteggio = ("C", -2.0)
+    punteggi = {}
     for tonica in range(12):
-        for profilo, suffisso in ((_MAGGIORE, ""), (_MINORE, "m")):
-            c = np.corrcoef(istogramma, np.roll(profilo, tonica))[0, 1]
-            if c > punteggio:
-                migliore, punteggio = _NOMI[tonica] + suffisso, c
-    return tonalita_scritta(migliore, 0)
+        for profilo, minore in ((_MAGGIORE, False), (_MINORE, True)):
+            punteggi[(tonica, minore)] = np.corrcoef(istogramma, np.roll(profilo, tonica))[0, 1]
+    (tonica, minore) = max(punteggi, key=punteggi.get)
+    migliore = punteggi[(tonica, minore)]
+
+    # relativa: se i punteggi sono vicini (10%) decide la radice dell'accordo più lungo
+    rel = ((tonica + 3) % 12, False) if minore else ((tonica + 9) % 12, True)
+    if punteggi[rel] >= migliore - 0.1 * abs(migliore):
+        radice = _radice_dominante(accordi)
+        if radice in (tonica, rel[0]):
+            tonica, minore = (tonica, minore) if radice == tonica else rel
+    return tonalita_scritta(_NOMI[tonica] + ("m" if minore else ""), 0)
+
+
+def _radice_dominante(accordi: list[Accordo]) -> int | None:
+    """Radice dell'accordo (simbolo) con più durata totale; a pari durata, quello più tardi."""
+    durate: dict[str, float] = {}
+    for a in accordi:
+        if a.simbolo != "N":
+            durate[a.simbolo] = durate.get(a.simbolo, 0.0) + (a.fine - a.inizio)
+    if not durate:
+        return None
+    massimo = max(durate.values())
+    for a in reversed(accordi):
+        if a.simbolo in durate and abs(durate[a.simbolo] - massimo) < 1e-9:
+            return analizza(a.simbolo)[0]
+    return None

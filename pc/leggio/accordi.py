@@ -84,17 +84,27 @@ def pulisci_accordi(grezzi: list[Accordo], ritmo: Ritmo) -> list[Accordo]:
             snap.pop()
         snap.append(Accordo(s, a.fine, a.simbolo))
 
-    # uguali consecutivi
-    fusi: list[Accordo] = []
-    for a in snap:
-        if fusi and fusi[-1].simbolo == a.simbolo:
-            continue
-        fusi.append(a)
-
     fine_ultimo = aggancia(grezzi[-1].fine)
-    if fine_ultimo <= fusi[-1].inizio:
+    if fine_ultimo <= snap[-1].inizio:
         fine_ultimo = grezzi[-1].fine
-    for a, b in zip(fusi[:-1], fusi[1:]):
-        a.fine = b.inizio
-    fusi[-1].fine = fine_ultimo
-    return fusi
+    lista = snap
+    while True:
+        # fine di ciascuno = inizio del successivo; uguali consecutivi fusi
+        fusi: list[Accordo] = []
+        for a in lista:
+            if fusi and fusi[-1].simbolo == a.simbolo:
+                continue
+            fusi.append(Accordo(a.inizio, a.fine, a.simbolo))
+        for a, b in zip(fusi[:-1], fusi[1:]):
+            a.fine = b.inizio
+        fusi[-1].fine = fine_ultimo
+        # dopo l'aggancio un accordo può essere sceso sotto un beat: fonderlo
+        corti = [k for k, a in enumerate(fusi)
+                 if len(fusi) > 1 and a.fine - a.inizio < durata_beat - 1e-9]
+        if not corti:
+            return fusi
+        k = corti[0]
+        if k == 0:
+            fusi[1].inizio = fusi[0].inizio
+        del fusi[k]
+        lista = fusi

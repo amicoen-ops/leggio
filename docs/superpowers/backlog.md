@@ -1,0 +1,39 @@
+# Leggio — cose rimandate
+
+Raccolte alla chiusura del piano 1 (motore). In ordine di priorità.
+
+## Prossimi
+
+- **Mixer** (richiesta dell'utente): togliere il sax e abbassare i cori.
+  Prova su un brano con il sax (2026-12-03):
+  - solista/cori con `mel_band_roformer_karaoke_aufr33_viperx` (separato dalla voce già estratta);
+  - sax/resto con `17_HP-Wind_Inst-UVR` sulla base.
+  La traccia "sax" era attiva solo in circa 21 s su 195: il modello dei legni ne prende poco.
+  Si aspetta il giudizio dell'utente all'ascolto. Usare sempre `overlap 2` (con `overlap 8` è circa 4 volte più lento).
+- **Testo LRCLIB non sincronizzato**: oggi viene allineato senza controllo. Va aggiunta una protezione
+  (scartarlo se la probabilità mediana delle parole è sotto circa 0,3 o se le parole sono quasi tutte sotto i 50 ms)
+  e in quel caso ricadere su Whisper.
+- **Whisper per i brani dell'utente** (non trovabili online): migliorare la trascrizione
+  (riconoscimento in italiano, correzione a mano prima di salvare).
+  Costo noto: il filtro logprob agisce su un'intera finestra, ma nella misura non ha scartato parole vere.
+
+## Piano 2 (server e interfaccia)
+
+- Cartella parziale lasciata quando l'elaborazione fallisce.
+- Avanzamento dentro il passo del testo (fino a circa 340 s senza aggiornamenti).
+- "Sincronizzato" ricavato da `testo.lrc` sul disco invece che dalla `Song`.
+- `estendi_indietro` può dare tempi di battito negativi (documentato).
+
+## Minori
+
+- **Shim ffmpeg**:
+  - il file temporaneo ha un nome fisso;
+  - `os.replace` fallisce su un exe in uso;
+  - il controllo guarda solo la dimensione;
+  - la fixture `test_pipeline` non isola `assicura_ffmpeg`.
+- **Accordi**: un accordo nel beat che segue la fine viene spostato sull'ultima unità.
+- **Spartito 6/8**: una minima che parte dallo 0 attraversa 1,5.
+- **Heart of Glass**: la tonalità esce Do# minore invece di Mi maggiore (cambia solo il nome, l'armatura è la stessa).
+- **Separazione "alta"**: il guadagno d'ingresso 0,5 non è stato verificato su audio reale.
+- **Allineamento**: quello in italiano è provato solo su due canzoni.
+- **Licenza RMVPE**: il codice non ha licenza. L'utente ha scelto di lasciarlo così (vedi `THIRD_PARTY.md`).

@@ -380,3 +380,11 @@ def test_cli_testo_bom_e_cp1252(tmp_path, mix, monkeypatch, dati):
     monkeypatch.setattr(pipeline, "elabora", elabora_finto)
     assert main(["elabora", str(mix), "--out", str(tmp_path / "o"), "--testo", str(tmp_path / "t.txt")]) == 0
     assert visto["testo"] == "perché sì\nseconda riga"
+
+
+def test_rielabora_originale_nella_stessa_cartella(tmp_path, mix, finti):
+    elabora(mix, tmp_path / "c")
+    originale = tmp_path / "c" / "originale.wav"
+    prima = originale.read_bytes()
+    song = elabora(originale, tmp_path / "c")
+    assert originale.read_bytes() == prima and song.accordi

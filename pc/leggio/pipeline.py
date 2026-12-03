@@ -117,7 +117,9 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
         durata = audio.decodifica(sorgente, mix)
         controlla_pesi(opzioni.qualita)  # subito, prima dei passi lunghi
         titolo, artista = testo_online.leggi_tag(sorgente)
-        shutil.copyfile(sorgente, cartella / f"originale{sorgente.suffix.lower()}")
+        originale = cartella / f"originale{sorgente.suffix.lower()}"
+        if not (originale.exists() and originale.samefile(sorgente)):  # rielaborare originale.mp3
+            shutil.copyfile(sorgente, originale)
         passo(0, 1.0)
 
         passo(1)

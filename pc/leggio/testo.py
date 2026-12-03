@@ -1,6 +1,7 @@
 """Testo con tempi per parola: trascrizione, allineamento del testo incollato, righe."""
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,7 @@ SOGLIA_DBFS = -45.0         # sotto questo livello la voce separata è "silenzio
 FINESTRA_RMS = 0.05         # s
 DURATA_MAX_PAROLA = 1.5     # s: oltre, l'allineamento ha assorbito una pausa
 
+_log = logging.getLogger("leggio.testo")
 _CARTELLA_MODELLI = Path(__file__).resolve().parent.parent / "modelli" / "whisper"
 _modelli_whisper: dict[str, object] = {}
 _modelli_stable: dict[str, object] = {}
@@ -46,12 +48,14 @@ def rms_db_a_finestre(y: np.ndarray, sr: int, finestra: float = FINESTRA_RMS) ->
     """Livello RMS in dBFS per finestre consecutive (mono, valori in [-1, 1])."""
     n = max(1, int(round(finestra * sr)))
     quante = max(1, int(np.ceil(len(y) / n)))
-    out = np.empty(quante)
-    for i in range(quante):
-        pezzo = y[i * n:(i + 1) * n]
-        rms = float(np.sqrt(np.mean(pezzo ** 2))) if len(pezzo) else 0.0
-        out[i] = 20 * np.log10(rms + 1e-10)
-    return out
+    pieno = np.zeros(quante * n)
+    pieno[:len(y)] = y
+    quadrati = (pieno ** 2).reshape(quante, n)
+    # l'ultima finestra e' divisa per la sua lunghezza reale, non per n
+    lunghezze = np.full(quante, n, dtype=float)
+    lunghezze[-1] = max(1, len(y) - (quante - 1) * n)
+    rms = np.sqrt(quadrati.sum(axis=1) / lunghezze)
+    return 20 * np.log10(rms + 1e-10)
 
 
 def parola_udibile(rms_db: np.ndarray, inizio: float, fine: float,
@@ -64,6 +68,23 @@ def parola_udibile(rms_db: np.ndarray, inizio: float, fine: float,
     if len(tratto) == 0:
         return False
     return float(np.median(tratto)) >= soglia_db
+
+
+def unisci_elisioni(grezze: list[tuple[str, float, float, float]]
+                    ) -> list[tuple[str, float, float, float]]:
+    """Unisce le elisioni spezzate da Whisper ("l" + "'ultimo", "dell'" + "anima").
+    Ogni voce e' (testo grezzo, inizio, fine, probabilita'); il testo grezzo ha lo
+    spazio iniziale se la parola e' staccata dalla precedente. Ritorna voci con il
+    testo senza spazi ai bordi, fine estesa e probabilita' minima."""
+    out: list[tuple[str, float, float, float]] = []
+    for testo, inizio, fine, prob in grezze:
+        attaccata = not testo.startswith(" ") and out
+        if attaccata and (testo[:1] in "'\u2019" or out[-1][0][-1:] in "'\u2019"):
+            t, i, _, p = out[-1]
+            out[-1] = (t + testo, i, fine, min(p, prob))
+        else:
+            out.append((testo.strip(), inizio, fine, prob))
+    return out
 
 
 def _carica_mono(wav: Path) -> tuple[np.ndarray, int]:
@@ -83,16 +104,50 @@ def trascrivi(voce_wav: Path, lingua: str | None = None,
         vad_filter=True, condition_on_previous_text=False)
     y, sr = _carica_mono(voce_wav)
     rms = rms_db_a_finestre(y, sr)
+    grezze = [(w.word, float(w.start), float(w.end), float(w.probability))
+              for seg in segmenti for w in (seg.words or [])]
     parole: list[Parola] = []
-    for seg in segmenti:
-        for w in seg.words or []:
-            testo = w.word.strip()
-            if not testo or w.probability < PROB_MINIMA:
-                continue
-            if not parola_udibile(rms, w.start, w.end):
-                continue
-            parole.append(Parola(testo, float(w.start), float(w.end)))
+    for testo, inizio, fine, prob in unisci_elisioni(grezze):
+        if not testo or prob < PROB_MINIMA or not parola_udibile(rms, inizio, fine):
+            continue
+        parole.append(Parola(testo, inizio, fine))
     return parole
+
+
+def _alnum(testo: str) -> int:
+    return sum(c.isalnum() for c in testo)
+
+
+def calcola_a_capo(righe: list[str], parole: list[Parola]) -> list[int]:
+    """Indici delle parole da cui parte una nuova riga, per le righe incollate.
+
+    Si confrontano i caratteri alfanumerici cumulati delle righe con quelli delle
+    parole allineate, cosi' trattini isolati, punteggiatura, apostrofi e parole
+    unite o divise dall'allineatore non cambiano il risultato. Se una parola
+    attraversa il confine fra due righe, l'a capo va all'inizio della parola piu'
+    vicina. I segni senza lettere in coda a una riga ("...") restano con lei, quelli a inizio riga ("- Oh") vanno con la successiva."""
+    if len(righe) < 2 or len(parole) < 2:
+        return []
+    inizi = np.concatenate([[0], np.cumsum([_alnum(p.testo) for p in parole])])[:-1]
+    risultato: list[int] = []
+    cumulo = 0
+    for r in righe[:-1]:
+        cumulo += _alnum(r)
+        dist = np.abs(inizi - cumulo)
+        legami = np.flatnonzero(dist == dist.min())
+        # a parita' (parole senza lettere): i segni in coda alla riga restano con lei
+        in_coda = 0
+        for t in reversed(r.split()):
+            if _alnum(t):
+                break
+            in_coda += 1
+        i = int(legami[min(in_coda, len(legami) - 1)])
+        if 0 < i < len(parole) and (not risultato or i > risultato[-1]):
+            risultato.append(i)
+    if len(risultato) != len(righe) - 1:
+        _log.warning("Righe del testo incollato non tutte ritrovate nell'audio "
+                     "allineato: %d a capo su %d.", len(risultato), len(righe) - 1)
+    return risultato
 
 
 def allinea_con_righe(voce_wav: Path, testo: str, lingua: str | None = None,
@@ -117,13 +172,7 @@ def allinea_con_righe(voce_wav: Path, testo: str, lingua: str | None = None,
             if t:
                 parole.append(Parola(t, float(w.start),
                                      float(min(w.end, w.start + DURATA_MAX_PAROLA))))
-    a_capo: list[int] = []
-    totale = 0
-    for r in righe[:-1]:
-        totale += len(r)
-        a_capo.append(totale)
-    if len(parole) != sum(len(r) for r in righe):
-        a_capo = []  # il conteggio non torna: meglio righe da pause che righe sbagliate
+    a_capo = calcola_a_capo([" ".join(r) for r in righe], parole)
     return parole, a_capo
 
 

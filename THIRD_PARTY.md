@@ -10,6 +10,7 @@ repository: stanno in `pc/modelli/` (ignorata da git); URL e sha256 sono in
 | Cosa | Dove | Origine | Licenza |
 |---|---|---|---|
 | BTC (Bi-directional Transformer for Chord recognition), solo inferenza | `pc/leggio/vendor/btc/` | [jayg996/BTC-ISMIR19](https://github.com/jayg996/BTC-ISMIR19) (Jonggwon Park, ISMIR 2019) | MIT, Copyright (c) 2019 Jonggwon Park: testo in `pc/leggio/vendor/btc/LICENSE` |
+| SoundTouchJS 0.3.0 (`dist/soundtouch.js`, non modificato): SoundTouch per cambiare la velocità senza cambiare l'intonazione, usato dal lettore della pagina (AudioWorklet o ScriptProcessor) | `www/vendor/soundtouch/` | pacchetto npm `soundtouchjs` 0.3.0 ([cutterbl/SoundTouchJS](https://github.com/cutterbl/SoundTouchJS), porting JS di SoundTouch di Olli Parviainen) | LGPL-2.1: testo in `www/vendor/soundtouch/LICENSE`. Il file è servito così com'è, separato dal codice di Leggio, e si può sostituire con un'altra versione |
 | RMVPE (altezza della voce), solo inferenza | `pc/leggio/vendor/rmvpe/` | [yxlllc/RMVPE](https://github.com/yxlllc/RMVPE) | **Nessuna licenza dichiarata**: il repository non ha un file di licenza (controllato il 2026-12-03). Vedi «Da decidere» qui sotto |
 
 ## Caratteri della pagina (copiati nel repository)

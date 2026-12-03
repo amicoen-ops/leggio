@@ -70,10 +70,17 @@ def finti(monkeypatch):
     monkeypatch.setattr(pipeline.separazione, "separa", separa)
     monkeypatch.setattr(pipeline.separazione, "separa_cori", separa_cori)
     monkeypatch.setattr(pipeline.separazione, "togli_sax", togli_sax)
-    monkeypatch.setattr(pipeline.ritmo, "analizza_ritmo", lambda w: ritmo)
+    def analizza_ritmo(base):
+        chiamate["base_ritmo"] = base.name
+        return ritmo
+
+    monkeypatch.setattr(pipeline.ritmo, "analizza_ritmo", analizza_ritmo)
     monkeypatch.setattr(pipeline.ritmo, "estendi_indietro", estendi)
-    monkeypatch.setattr(pipeline.accordi, "riconosci_accordi",
-                        lambda w: [Accordo(2.0, 6.0, "C"), Accordo(6.0, 10.0, "G")])
+    def riconosci_accordi(wav):
+        chiamate["audio_accordi"] = wav.name
+        return [Accordo(2.0, 6.0, "C"), Accordo(6.0, 10.0, "G")]
+
+    monkeypatch.setattr(pipeline.accordi, "riconosci_accordi", riconosci_accordi)
     def pulisci(g, r):
         chiamate["pulisci"] = r
         return g
@@ -115,10 +122,7 @@ def finti(monkeypatch):
         return np.zeros(3), np.zeros(3), np.zeros(3)
 
     monkeypatch.setattr(pipeline.melodia, "altezza", altezza)
-    monkeypatch.setattr(pipeline.ritmo, "analizza_ritmo",
-                        lambda w: chiamate.__setitem__("base_ritmo", w.name) or ritmo)
-    monkeypatch.setattr(pipeline.accordi, "riconosci_accordi",
-                        lambda w: [Accordo(2.0, 6.0, "C"), Accordo(6.0, 10.0, "G")])
+
     monkeypatch.setattr(pipeline.melodia, "segmenta",
                         lambda t, f, c: [Nota(60, 2.5, 3.0), Nota(62, 3.0, 3.5), Nota(64, 5.0, 5.5)])
     chiamate["parole"] = parole
@@ -353,14 +357,16 @@ def test_pesi_mancanti_errore_in_italiano_prima_della_separazione(tmp_path, mix,
     assert not (tmp_path / "c" / "_mix.wav").exists()
 
 
-def test_pesi_mancanti_per_qualita_senza_cori_ne_sax(tmp_path, monkeypatch):
+def test_pesi_mancanti_per_qualita(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline.separazione, "CARTELLA_MODELLI", tmp_path / "sep")
     monkeypatch.setattr(pipeline.accordi, "PESI_BTC", tmp_path / "btc.pt")
     monkeypatch.setattr(pipeline.melodia, "PESI_RMVPE", tmp_path / "rmvpe.pt")
     (tmp_path / "btc.pt").write_bytes(b"x")
     nomi = lambda q: [p.name for p in pipeline.pesi_mancanti(q)]
-    assert nomi("alta")[:2] == ["vocals_mel_band_roformer.ckpt", "vocals_mel_band_roformer.yaml"]
-    assert nomi("alta")[-1] == "rmvpe.pt" and len(nomi("alta")) == 5
+    assert nomi("alta") == [
+        "vocals_mel_band_roformer.ckpt", "vocals_mel_band_roformer.yaml",
+        "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt",
+        "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml", "rmvpe.pt"]
     assert nomi("veloce") == ["htdemucs.yaml", "955717e8-8726e21a.th", "rmvpe.pt"]
 
 
@@ -448,6 +454,7 @@ def test_melodia_e_testo_da_solista(tmp_path, mix, finti):
     assert finti["voce_melodia"] == "voce_solista.wav"
     assert finti["voce_testo"] == "voce_solista.wav"  # Whisper
     assert finti["base_ritmo"] == "base.wav"
+    assert finti["audio_accordi"] == "_mix.wav"  # mai base_senza_sax.wav
     elabora(mix, tmp_path / "d", Opzioni(testo_incollato="ciao"))
     assert finti["voce_testo"] == "voce_solista.wav"  # allineamento
 

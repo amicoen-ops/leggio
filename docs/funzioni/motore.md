@@ -55,8 +55,8 @@ Non ancora provata su Windows (i passi sono quelli provati su Linux, con i coman
    - `rmvpe.pt` (melodia: dallo zip `rmvpe.zip`, il file `model.pt` rinominato);
    - `whisper\large-v3-turbo\` (testo; se manca lo scarica faster-whisper da Hugging Face al primo uso).
 
-   I quattro file dei separatori li può scaricare audio-separator da solo, una volta, dalla cartella `pc\`:
-   `python -c "from leggio.audio import assicura_ffmpeg; assicura_ffmpeg(); from audio_separator.separator import Separator; s = Separator(model_file_dir='modelli/separatori'); s.load_model('vocals_mel_band_roformer.ckpt'); s.load_model('htdemucs.yaml')"`.
+   I file dei separatori li può scaricare audio-separator da solo, una volta, dalla cartella `pc\`:
+   `python -c "from leggio.audio import assicura_ffmpeg; assicura_ffmpeg(); from audio_separator.separator import Separator; s = Separator(model_file_dir='modelli/separatori'); s.load_model('vocals_mel_band_roformer.ckpt'); s.load_model('htdemucs.yaml'); s.load_model('mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt'); s.load_model('17_HP-Wind_Inst-UVR.pth')"`.
    Se manca un peso, `elabora` si ferma subito e dice quale file manca e in che cartella va.
 4. **ffmpeg non va installato**: arriva con il pacchetto imageio-ffmpeg e il programma lo rende disponibile da solo alle librerie che lo cercano (`audio.assicura_ffmpeg`, copia in `%LOCALAPPDATA%\Leggio\ffmpeg`).
 
@@ -71,8 +71,8 @@ python -m leggio elabora canzone.mp3 --out prove/risultati/canzone
 python -m leggio elabora canzone.mp3 --out prove/risultati/canzone --veloce --lingua it --testo testo.txt --griglia 16
 ```
 
-- `--veloce`: separazione più rapida e meno precisa (circa 3-4 minuti a canzone invece di 14-17 su CPU).
-- `--togli-sax`: separa anche il sax (tracce `sax.mp3` e `base_senza_sax.mp3`); aggiunge circa 3-4 minuti a canzone su CPU (stima, da verificare con una prova reale). I cori in qualità normale aggiungono circa 4-6 minuti (stima).
+- `--veloce`: separazione più rapida e meno precisa (circa 3-4 minuti a canzone invece di 14-17 su CPU, contando la sola separazione della voce; i cori non si separano).
+- `--togli-sax`: separa anche il sax (tracce `sax.mp3` e `base_senza_sax.mp3`); aggiunge circa 4-5 minuti a una canzone di 4 minuti. I cori (qualità normale) ne aggiungono circa 10-14; la separazione della voce resta di 14-17. Totale in qualità normale con sax: circa 30-35 minuti. Sono stime sul PC dell'utente, da sostituire con le misure della prova reale.
 - `--lingua it`: forza la lingua del testo (predefinita: riconoscimento automatico).
 - `--testo file.txt`: testo da allineare, una riga per verso.
 - `--senza-internet`: non cerca il testo su LRCLIB; lo ricava dalla voce.
@@ -90,7 +90,7 @@ Test automatici (modelli sostituiti da finti, pochi secondi): `python -m pytest 
 
 1. `audio.decodifica` porta tutto a WAV 44,1 kHz stereo; `testo_online.leggi_tag` legge titolo e artista (ffmpeg, formato ffmetadata).
 2. `separazione.separa` (Mel-Band RoFormer in qualità alta, htdemucs in veloce) dà base e voce; si salvano in mp3.
-   Poi `separazione.separa_cori` divide la voce in `voce_solista` e `cori` (solo in alta) e `separazione.togli_sax` divide la base in `sax` e `base_senza_sax` (solo con `--togli-sax`); `song.tracce` viene da `modello.tracce_predefinite`. Melodia e testo (allineamento LRCLIB, testo incollato, Whisper) usano `voce_solista.wav` se i cori ci sono e `pipeline.MELODIA_DA_SOLISTA` è vera, altrimenti `voce.wav`; ritmo e accordi restano su base e mix.
+   Poi `separazione.separa_cori` divide la voce in `voce_solista` e `cori` (solo in alta) e `separazione.togli_sax` divide la base in `sax` e `base_senza_sax` (solo con `--togli-sax`); `song.tracce` viene da `modello.tracce_predefinite`. Melodia e testo (allineamento LRCLIB, testo incollato, Whisper) usano `voce_solista.wav` se i cori ci sono e `pipeline.MELODIA_DA_SOLISTA` è vera, altrimenti `voce.wav`; il ritmo si legge da `base.wav`; gli accordi restano sul mix originale (`_mix.wav`), anche con `--togli-sax`: togliere il sax non cambia gli accordi.
 3. `ritmo.analizza_ritmo` (madmom, con correzione del tempo doppio) sulla base.
 4. `accordi.riconosci_accordi` (BTC large_voca) sul mix originale.
 5. Testo sulla voce: `testo.allinea_con_righe` sul testo incollato; altrimenti (se `Opzioni.testo_online`) `testo_online.cerca_testo` + `testo_online.allinea_testo`; altrimenti `testo.trascrivi`. `song.json` registra la fonte in `fonte_testo` («incollato», «lrclib», «voce»; predefinito «voce» per i file vecchi).

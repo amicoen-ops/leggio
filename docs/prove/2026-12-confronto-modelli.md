@@ -16,19 +16,16 @@ MIDI, CSV dei tempi) sono in `pc/prove/risultati/` e non vanno nel repository.
 
 ## Cosa non e' stato possibile provare
 
+Nel secondo giro di correzioni il proxy ha autorizzato i file dei pesi di Hugging Face: `large-v3-turbo` e `small` sono stati scaricati e
+misurati (sezioni "Testo" e "Allineamento"). Restano non verificati solo questi punti:
+
 | Cosa | Esito |
 |---|---|
-| Pesi Whisper (`large-v3-turbo`, `small`) | **Non scaricabili.** Prima del giro di correzioni `huggingface.co` era rifiutato (403). Nel secondo giro `huggingface.co` risponde 200 (pagine e API), ma i **file dei pesi** passano da altri host che il proxy rifiuta: `us.aws.cdn.hf.co` (rete di distribuzione, via `curl`) e `cas-server.xethub.hf.co` (download Xet di `huggingface_hub`); anche con `HF_HUB_DISABLE_XET=1` il proxy risponde "403 Forbidden (agent proxy: no rule or network setting allows this host)". Non e' stato aggirato nulla. |
-| Testo con tempi per parola (faster-whisper) | **Non misurato** (qualita', tempi, allucinazioni). Le scelte restano provvisorie e basate sulla documentazione. |
-| Controllo dell'allineamento con stable-ts | Libreria installata e importabile (verificato in venv pulito), ma senza pesi Whisper non si puo' eseguire. **Non verificato.** |
-| Tempo del testo sulla canzone intera | Non misurato. Stima 0,5-1,0x (turbo int8) su 4 core, da documentazione. |
+| URL del peso htdemucs | **Non verificato.** `https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th` (indirizzo che usa `audio-separator`/Demucs) in questo container risponde 403 dal proxy ("no rule or network setting allows this host"). Il file in uso e' gia' scaricato e ha lo sha256 indicato sotto, ma l'URL non e' stato riprovato da qui. Su un PC senza proxy va controllato una volta. |
+| Windows | Nulla e' stato provato su Windows (madmom da compilare, installazione, tempi). |
+| Ascolto | Non posso ascoltare: qualita' del testo e dei tempi sono giudicate con il testo che conosco e con misure sull'energia della voce. |
 
-Per chiudere queste righe serve che il proxy autorizzi `us.aws.cdn.hf.co` e `cas-server.xethub.hf.co` (oppure che i file
-`model.bin`, `config.json`, `tokenizer.json`, `vocabulary.*` di `mobiuslabsgmbh/faster-whisper-large-v3-turbo` e
-`Systran/faster-whisper-small` siano messi a mano in `pc/modelli/whisper/`). Lo script e' pronto:
-`pc/.venv/bin/python prove/confronto.py prove/canzoni --fasi testo`.
-
-Tutto il resto (separazione, ritmo, accordi, altezza della voce) e' stato eseguito.
+Tutto il resto (separazione, ritmo, accordi, altezza della voce, testo, allineamento) e' stato eseguito.
 
 ## Tempi su CPU (container 4 core)
 
@@ -47,7 +44,9 @@ Tutto il resto (separazione, ritmo, accordi, altezza della voce) e' stato esegui
 | Accordi | Chordino (`chord-extractor`) | 0,6-1,3 s | 0,01-0,02 | 12 prove |
 | Altezza voce | RMVPE | 2,3-2,6 s (28 s la prima volta: avvio) | 0,04 | 6 canzoni |
 | Altezza voce | torchcrepe `full` (decodifica Viterbi) | 71-77 s | 1,22 | 6 canzoni |
-| Testo | faster-whisper large-v3-turbo int8 / small int8 | non misurato | stima 0,5-1,0x / 0,2-0,4x | stima da documentazione su 4 core, da verificare |
+| Testo | faster-whisper large-v3-turbo int8 | 10,8-40,6 s | 0,18-0,68 (mediana 0,25) | 6 canzoni, su voce RoFormer, VAD attivo; il tempo cresce dove si canta di piu' (Da zero a cento: 0,68) |
+| Testo | faster-whisper small int8 | 4,0-13,6 s | 0,07-0,23 | 6 canzoni, stesse condizioni |
+| Allineamento | stable-ts `align` (turbo / small int8) | 2,0-3,2 s / 0,7-0,9 s su 13-16 s di voce | 0,15-0,2 / 0,05-0,07 | 2 estratti, testo noto |
 
 Caricamento dei modelli (una volta per avvio): 2-4 s per i RoFormer, meno di 1 s per htdemucs.
 
@@ -60,13 +59,14 @@ Caricamento dei modelli (una volta per avvio): 2-4 s per i RoFormer, meno di 1 s
 | Ritmo | madmom DBN | 22,8 | 0,09 |
 | Accordi | BTC large_voca | 1,3-1,6 | 0,01 |
 | Altezza voce | RMVPE | 12,5 | 0,05 |
-| Testo | faster-whisper (non misurato) | stima 120-250 | stima 0,5-1,0 |
-| **Totale con separazione alta** | | circa 1020 s (17 min) senza testo; circa 19-21 min con il testo (**stima**: il testo non e' stato misurato per i pesi non scaricabili) | |
-| **Totale con separazione veloce** | | circa 220 s (3,7 min) senza testo; circa 6-8 min con testo stimato | |
+| Testo | faster-whisper large-v3-turbo int8 (VAD attivo, sulla voce RoFormer) | 29,2 | 0,12 |
+| Testo (alternativa) | faster-whisper small int8 | 60,0 | 0,24 |
+| **Totale con separazione alta** | | 983 + 22,8 + 1,5 + 12,5 + 29,2 = **circa 1049 s (17,5 min)** con il testo turbo (16,6 min senza testo). Il caricamento dei modelli (circa 3 s per Whisper, 2-4 s per il RoFormer) e' incluso solo in parte | |
+| **Totale con separazione veloce** | | 183 + 22,8 + 1,5 + 12,5 + 29,2 = **circa 249 s (4,2 min)** (il tempo del testo e' misurato sulla voce RoFormer; sulla voce htdemucs, piu' sporca, potrebbe essere un po' piu' alto) | |
 
 Estrapolazione al PC dell'utente (ipotesi, non misura): un portatile o desktop moderno con 8 o piu' core
 dovrebbe essere 1,5-3 volte piu' veloce di questo container; con una scheda video Nvidia la separazione alta
-scende di un ordine di grandezza. Il tempo reale va misurato sul PC dell'utente al Task 3.
+scende di un ordine di grandezza. Il tempo reale va misurato sul PC dell'utente al Task 3. Il testo pesa poco (3% del totale): il tempo e' quasi tutto separazione.
 
 ## Giudizio per passo
 
@@ -150,18 +150,79 @@ RMVPE contro torchcrepe `full` sulla voce separata dal Mel-Band RoFormer (`anali
 
 Scelta: **RMVPE** per la velocita' e per il tipo di segnale; torchcrepe resta come riserva se la pulizia delle ottave non basta.
 
-### Testo (non provato)
+### Testo (misurato)
 
-Scelta provvisoria da verificare appena i file dei pesi saranno scaricabili (vedi sopra): `faster-whisper` con `large-v3-turbo` in int8.
-Motivi (dalla documentazione): e' molto piu' accurato di `small` sul canto e supporta l'italiano; int8 su CPU lo rende usabile.
-`small` int8 e' il ripiego se il turbo e' troppo lento sul PC dell'utente. **Non e' stata misurata ne' la qualita' ne' la velocita'.**
-Le prove di riferimento da fare appena i pesi sono disponibili: prime righe di Dove e quando e di Heart of Glass, tempi per parola crescenti
-e dentro i passaggi cantati, tempo sulla canzone intera.
+Modelli: `large-v3-turbo` (repo `mobiuslabsgmbh/faster-whisper-large-v3-turbo`, 1,6 GB, tenuto in int8 al caricamento) e `small`
+(repo `Systran/faster-whisper-small`, 484 MB), entrambi con `faster-whisper 1.2.1`, CPU, 4 thread, int8. Impostazioni del piano:
+`word_timestamps=True, vad_filter=True, condition_on_previous_text=False`, lingua automatica. Input: la voce separata dal Mel-Band RoFormer.
+Dati grezzi in `pc/prove/risultati/testo/*.json`.
 
-### Allineamento del testo incollato (non provato)
+| Canzone (60 s) | Lingua riconosciuta (turbo / small) | Tempo turbo / small (x) | Parole turbo / small |
+|---|---|---|---|
+| Dove e quando | it 1,00 / it 0,97 | 0,30 / 0,15 | 72 / 62 |
+| Da zero a cento | it 0,64 / it 0,76 | 0,68 / 0,23 | 105 / 110 |
+| Imagination | en 0,98 / en 0,95 | 0,29 / 0,14 | 80 / 80 |
+| Heart of Glass | en 0,98 / en 0,94 | 0,21 / 0,09 | 51 / 50 |
+| Venus | en 0,96 / en 0,89 | 0,18 / 0,07 | 32 / 33 |
+| Call Me | en 0,86 / en 0,53 | 0,19 / 0,07 | 19 / 22 |
+| Heart of Glass intera (247,8 s) | en 1,00 / en 0,93 | **0,12 / 0,24** | 129 / 129 |
 
-`stable-ts` (`stable_whisper`), funzione `model.align(audio, testo, language=...)`, che usa lo stesso modello Whisper. Installato e importabile,
-ma non eseguito per mancanza dei pesi (vedi sopra).
+La lingua e' sempre giusta (anche con la prima probabilita' bassa: Da zero a cento ha parti in spagnolo, e Call Me ha frasi in francese).
+Il testo intero e' piu' veloce (0,12x) dei 60 s perche' il VAD salta le parti senza voce (la voce di Heart of Glass e' presente in poche zone).
+
+**Qualita' del testo** (giudizio con le parole che conosco; non ho ascoltato):
+- **Italiano.** Il `large-v3-turbo` e' chiaramente migliore. Da zero a cento: turbo "Maracaibo 6 del mattino un cappuccino e tuffo sul lettino / Hola papito no hablo
+  espanol andale / ... Portami giu' dove non si tocca, dove la vita e' loca ... Questa notte e' nostra" (leggibile, quasi tutto corretto); `small` "Mora caibo, sei del mattino /
+  Un cappuccino e tu fosso un lettino / ... guardami giu' ... dove la vida e' loca ... tospendo a te nostra" (parole inventate: errori in circa una riga su tre).
+  Dove e quando: turbo e small sono entrambi buoni ("Senza tante parole, manda la posizione ... dimmi dove e quando"); turbo scrive "ultimo fulmine" giusto,
+  small "c'ha dall'ultimo fulmine".
+- **Inglese.** I due sono vicini. Imagination (60 s) quasi identico e giusto da tutti e due ("Could make a man of you / Imagination / Could make me love you too ... She lost her virtue ...").
+  Heart of Glass: entrambi sbagliano qualche parola ("undurable illusion", "cannot lie" invece di "adorable illusion, cannot hide"; small ha "cannot hide" giusto in un caso) ma le frasi
+  sono per lo piu' giuste ("I'm the one you're using, please don't push me aside / We could've made it cruising"). Venus: turbo meglio ("Black as a dark night she was", small "Like as a dog, not as she was").
+  Call Me: voce rada, entrambi producono poche righe plausibili ("Roll me ... Emotions"; turbo trova anche "Mon cheri / Appelez-moi", che e' nella canzone).
+- **Righe.** Il turbo produce segmenti molto lunghi (Dove e quando: 4 segmenti da circa 10-20 s; Heart of Glass intero: un primo segmento di circa 80 s con strofa e ritornello
+  uniti, in cui il turbo ha anche compresso una ripetizione). Quindi le **righe del testo vanno ricavate dai tempi delle parole** (pause, lunghezza), non dai segmenti di Whisper.
+  `small` divide meglio in righe.
+- **Ripetizioni mancanti.** Nella canzone intera i ritornelli ripetuti sono in parte persi o fusi dal turbo (129 parole in 4 minuti di canzone con tanta voce): il testo
+  automatico non e' completo, e l'utente deve poter correggere o incollare il testo (cio' che prevede il progetto).
+
+**Allucinazioni sulle parti senza voce** (base RoFormer, cioe' solo strumenti; 60 s per canzone, tutte le 6 per il turbo, 6 per small):
+- Con `vad_filter=True`: **zero segmenti e zero parole**, per tutti e due i modelli, su tutte le basi provate (nessuna allucinazione).
+- Con `vad_filter=False` (prova di controllo): il turbo inventa "Thank you." e "We'll be right back." (2-4 segmenti per base, 4-8 parole);
+  `small` produce righe di caratteri senza senso (cingalese/simboli ripetuti) su 2 basi su 6 (Dove e quando, Da zero a cento) e nulla sulle altre.
+  Quindi **il VAD non e' opzionale**: va tenuto sempre attivo.
+
+**Tempi per parola** (sulle tracce di voce; `analisi` fatta con `librosa.onset_detect` sulla voce; sono controlli di coerenza, non misure di precisione):
+- Monotonia: tempi di inizio non decrescenti e fine >= inizio in **tutti** i 14 casi. Durata mediana di una parola 0,36-0,66 s; parole piu' lunghe di 2 s: 1-3% (solo Imagination e Dove e quando); parole sotto 50 ms: 0-5%.
+- Parole il cui centro cade in un passaggio quasi silenzioso (45 dB sotto il picco della voce): 0-9% (Venus 9% per tutti e due: la voce e' debole li'; Heart of Glass intero turbo 5%).
+- Distanza dell'inizio della parola dal primo attacco (onset) della voce piu' vicino: mediana 55-150 ms; quota entro 100 ms dall'attacco: 30-73%. Il confronto con un riferimento "a caso"
+  (inizi casuali) dice poco quando la voce ha molti attacchi (Da zero a cento: 73% contro 72% a caso); e' piu' utile dove il canto e' rado (Dove e quando 72% contro 51%, Venus 41% contro 18%, Heart of Glass 47% contro 26%).
+  Conclusione cauta: **i tempi per parola sono sensati e ordinati, ma l'esattezza al centesimo non e' provata**; per quella serve l'ascolto.
+- turbo contro small sullo stesso estratto: stesso ordine di grandezza; nessuno dei due e' sistematicamente piu' preciso.
+
+Scelta: **faster-whisper `large-v3-turbo` int8** (migliore sull'italiano, che e' una delle due lingue del progetto, e solo 0,12-0,68x su 4 core);
+`small` int8 e' il ripiego veloce (0,07-0,24x) se il PC dell'utente e' lento, con qualita' italiana nettamente inferiore. VAD sempre attivo; righe da ricostruire dai tempi delle parole.
+
+### Allineamento del testo incollato (misurato su 2 estratti)
+
+`stable-ts` 2.19.1 (`stable_whisper`) funziona su CPU con il modello di faster-whisper: `stable_whisper.load_faster_whisper(percorso_modello, device="cpu", compute_type="int8").align(voce, testo, language="en")`
+(non serve il percorso `openai-whisper`). Provato su due tagli della voce separata (Heart of Glass 32-48,5 s, Imagination 0-13,5 s) con il testo che conosco
+(tenuto in `pc/prove/risultati/allineamento/`, non nel repository). Tempi: 2,0-3,2 s (turbo) e 0,7-0,9 s (small) per 13-16 s di voce.
+
+| Caso | Parole | Monotonia | Durata mediana | Inizio entro 100 ms da un attacco | Differenza dai tempi di faster-whisper (parole uguali) |
+|---|---|---|---|---|---|
+| Heart of Glass, turbo | 24 | si' | 0,32 s | 50% | mediana 20 ms, 90% sotto 80 ms, massimo 660 ms (21 parole) |
+| Heart of Glass, small | 24 | si' | 0,34 s | 58% | mediana 20 ms, 90% sotto 242 ms, massimo 320 ms (20 parole) |
+| Imagination, turbo | 20 | si' | 0,35 s | 35% | mediana 10 ms, ma 90% sotto 1270 ms (14 parole) |
+| Imagination, small | 20 | si' | 0,34 s | 50% | mediana 20 ms, ma 90% sotto 988 ms (13 parole) |
+
+Risultati: l'allineamento produce un tempo per **tutte** le parole del testo dato (anche quelle che la trascrizione non aveva, come "Is all I want from you" in Imagination), e dove
+trascrizione e testo coincidono i tempi si sovrappongono quasi perfettamente (mediana 10-20 ms). Limiti: (1) dove c'e' una pausa fra due frasi, `stable-ts` allunga la parola prima o dopo la pausa
+(esempio: "Is" dura 2,0 s, da 9,0 a 11,0, perche' la pausa e' assorbita), cosi' i tempi grezzi dopo una pausa non sono affidabili senza una pulizia (Task 6: dividere/accorciare le parole piu' lunghe di circa 1,5 s o usare il VAD sul risultato);
+(2) se il testo incollato **non corrisponde** a quello che si sente (mia prima prova su Imagination, con "Imagination" in piu' all'inizio) il testo viene comunque forzato nell'audio e i tempi di quelle parole sono sbagliati senza alcun avviso;
+il programma dovra' mostrare all'utente le parti dove la fiducia e' bassa. La misura "entro 100 ms da un attacco" (35-58%) e' simile a quella della trascrizione ed e' solo un indizio.
+
+Scelta: **stable-ts con il modello large-v3-turbo di faster-whisper** per il testo incollato; small come ripiego.
 
 ## Modelli e dove stanno i pesi
 
@@ -172,13 +233,14 @@ I pesi vivono in `pc/modelli/` (ignorata da git). L'installer Windows li dovra' 
 |---|---|---|---|---|
 | Mel-Band RoFormer voce (Kimberley Jensen), 913 MB | `separatori/vocals_mel_band_roformer.ckpt` | `https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/vocals_mel_band_roformer.ckpt` (HEAD 200, 913106900 byte; la copia "ufficiale" `TRvlvr/model_repo` da' 404). Lo scarica `audio-separator` da solo | `87201f4d31afb5bc79993230fc49446918425574db48c01c405e44f365c7559e` (coincide con `model-checksums.json` di audio-separator) | MIT (scheda `KimberleyJSN/melbandroformer` su Hugging Face) |
 | Configurazione del precedente | `separatori/vocals_mel_band_roformer.yaml` | stessa cartella di release (`.../model-configs/vocals_mel_band_roformer.yaml`) | `b958b29c8f7195f0d86bee6759a33980db675c4ecaf2fcaa80fa125828e6cd38` | idem |
-| htdemucs | `separatori/955717e8-8726e21a.th` + `htdemucs.yaml` | scaricato da `audio-separator` (Demucs/Meta, host `dl.fbaipublicfiles.com` o i mirror `github.com` di audio-separator; non ricontrollato) | `.th`: `8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4`; yaml: `239c445d0b14454d541ad8bd9bb271c9e536d267e8a4625208744cbb2e7bb66c` | MIT (Demucs) |
+| htdemucs | `separatori/955717e8-8726e21a.th` + `htdemucs.yaml` | scaricato da `audio-separator` (Demucs/Meta). URL del peso: `https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th`, **non verificato**: da questo container risponde 403 dal proxy (host non permesso); il file in uso e' gia' presente con lo sha indicato | `.th`: `8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4`; yaml: `239c445d0b14454d541ad8bd9bb271c9e536d267e8a4625208744cbb2e7bb66c` | MIT (Demucs) |
 | BTC large_voca (12 MB) | `btc_model_large_voca.pt` | `https://raw.githubusercontent.com/jayg996/BTC-ISMIR19/master/test/btc_model_large_voca.pt` (riscaricato: identico) | `1673d23f8f9a55ae7f9e8b80a51da616debb22675b8d8b67ea6ce0ef37b0ab51` | MIT (repo `jayg996/BTC-ISMIR19`) |
 | BTC base (non scelto) | `btc_model.pt` | `https://raw.githubusercontent.com/jayg996/BTC-ISMIR19/master/test/btc_model.pt` (identico) | `71c2c5db17e8c43b8a9a9da5db36ef2d667158c07a214eba16344c154c00bf54` | MIT |
 | RMVPE (368 MB) | `rmvpe.pt` | `https://github.com/yxlllc/RMVPE/releases/download/230917/rmvpe.zip` (340 MB, sha256 dello zip `54ae40d9c066d998b94574f6ef0deea19ed1565bd655b3f0d9b1ad612fb5309c`); dentro c'e' `model.pt`, da rinominare `rmvpe.pt`. Verificato: estratto, e' identico al file in uso | `19dc1809cf4cdb0a18db93441816bc327e14e5644b72eeaae5220560c6736fe2` | **Il repository `yxlllc/RMVPE` non ha nessun file di licenza** (clonato e controllato). Una copia (diversa, 181 MB, sha256 `6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193`) e' su `huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.pt` con licenza MIT dichiarata dal progetto RVC, ma il file di pesi non si scarica (host dei file rifiutato); il formato di quella copia non e' stato controllato. **Rischio di licenza da segnalare**: per uso personale va bene, per ridistribuire nell'installer serve decidere. |
-| Whisper large-v3-turbo / small | `whisper/` (non scaricati) | Hugging Face `mobiuslabsgmbh/faster-whisper-large-v3-turbo`, `Systran/faster-whisper-small` (scheda: MIT per small); file dei pesi **rifiutati dal proxy** (`us.aws.cdn.hf.co`, `cas-server.xethub.hf.co`) | non noto | MIT (small); turbo: scheda non leggibile |
+| Whisper large-v3-turbo (1 617 884 929 byte) | `whisper/large-v3-turbo/` (`model.bin`, `config.json`, `tokenizer.json`, `vocabulary.json`, `preprocessor_config.json`) | `https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo`, revisione `0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf`; scaricato con `huggingface_hub.snapshot_download(repo, local_dir=...)` | `model.bin`: `e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da` | MIT (scheda del repository) |
+| Whisper small (483 546 902 byte) | `whisper/small/` (`model.bin`, `config.json`, `tokenizer.json`, `vocabulary.txt`) | `https://huggingface.co/Systran/faster-whisper-small`, revisione `536b0662742c02347bc0e980a01041f333bce120` | `model.bin`: `3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671` | MIT (scheda del repository) |
 
-Host raggiungibili: `pypi.org`, `github.com`, `raw.githubusercontent.com`, pagine e API di `huggingface.co`. Rifiutati: `us.aws.cdn.hf.co`, `cas-server.xethub.hf.co`.
+Host raggiungibili: `pypi.org`, `github.com`, `raw.githubusercontent.com`, `huggingface.co` (pagine, API e ora anche i file dei pesi). Rifiutato in questo container: `dl.fbaipublicfiles.com` (peso htdemucs, vedi sopra).
 
 Codice copiato (solo inferenza): `pc/leggio/vendor/btc/` (da `jayg996/BTC-ISMIR19`, MIT; tolti i file di valutazione, il log e le parti `__main__`;
 corretti gli alias numpy rimossi) e `pc/leggio/vendor/rmvpe/` (da `yxlllc/RMVPE`, senza licenza dichiarata, vedi sopra).
@@ -195,7 +257,7 @@ python3.11 -m venv .venv            # Windows: py -3.11 -m venv .venv
 
 (Con `uv`: `uv venv --python 3.11 .venv` e `uv pip install --python .venv/bin/python ...` come sopra.) L'ordine conta: madmom si compila e ha bisogno
 prima di Cython, numpy e `setuptools<81` (la 82 non ha piu' `pkg_resources`, che madmom importa). Su Windows madmom richiede i Build Tools di Visual Studio
-(non provato). Con la configurazione Linux predefinita torch scarica anche i pacchetti CUDA (grandi); per solo CPU:
+(non provato). madmom si installa **da git** (riferimento `git+https://github.com/CPJKU/madmom.git@...` in `pyproject.toml`): sul PC dell'utente servono quindi **`git` installato e `github.com` raggiungibile** (senza rete verso GitHub l'installazione fallisce). Con la configurazione Linux predefinita torch scarica anche i pacchetti CUDA (grandi); per solo CPU:
 `pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu` prima del resto. Versioni provate: torch 2.15.0, torchaudio 2.11.1, numpy 2.4.6, librosa 0.11.0,
 madmom 0.17.dev0 (commit `27f032e8947204902c675e5e341a3faf5dc86dae`). Verifica fatta: `python -I -c "import leggio, leggio.compat; from leggio.vendor.btc.riconosci import riconosci_accordi; from leggio.vendor.rmvpe import RMVPE; import faster_whisper, stable_whisper, audio_separator"` nel venv nuovo.
 
@@ -206,13 +268,13 @@ madmom 0.17.dev0 (commit `27f032e8947204902c675e5e341a3faf5dc86dae`). Verifica f
 | Ritmo / beat | `madmom @ git+https://github.com/CPJKU/madmom.git@27f032e8947204902c675e5e341a3faf5dc86dae` (0.17.dev0) | `RNNDownBeatProcessor` + `DBNDownBeatTrackingProcessor` (inclusi) | `from leggio.compat import battiti_madmom; b = battiti_madmom(wav)` -> matrice `(tempo in s, numero del battito nella battuta)`; funziona anche con madmom 0.16.1 (correzioni in `pc/leggio/compat.py`). Da correggere in Task 4: tempo doppio (>160 bpm: dimezzare) |
 | Accordi | codice BTC in `pc/leggio/vendor/btc/` (MIT, solo torch/numpy/librosa/pyyaml) | `btc_model_large_voca.pt` (170 accordi) | `from leggio.vendor.btc.riconosci import riconosci_accordi; acc = riconosci_accordi(wav_mix, "pc/modelli/btc_model_large_voca.pt")` -> `[(inizio_s, fine_s, "C:min7")]` (passare `modello=carica_modello(pesi)` per non ricaricare). Provato in venv pulito: stesso risultato dei `.lab` della prova |
 | Altezza voce | codice RMVPE in `pc/leggio/vendor/rmvpe/` | `rmvpe.pt` | `from leggio.vendor.rmvpe import RMVPE; f0 = RMVPE("pc/modelli/rmvpe.pt", hop_length=160).infer_from_audio(y16k, sample_rate=16000, device="cpu", thred=0.03)` con `y16k` mono 16 kHz della voce separata; f0 in Hz ogni 10 ms (0 = non cantato). Poi pulizia di ottava e note (Task 5) |
-| Testo (**provvisorio, non verificato**) | `faster-whisper==1.2.1` | `large-v3-turbo`, int8 (ripiego `small`) | `WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=4, download_root="pc/modelli/whisper").transcribe(voce, word_timestamps=True, vad_filter=True, beam_size=5)` |
-| Allineamento testo incollato (**provvisorio, non verificato**) | `stable-ts==2.19.1` | stesso Whisper | `stable_whisper.load_faster_whisper("large-v3-turbo", device="cpu", compute_type="int8").align(voce, testo_incollato, language="it")` |
+| Testo (**misurato**) | `faster-whisper==1.2.1` | `large-v3-turbo` int8, cartella `pc/modelli/whisper/large-v3-turbo` (repo `mobiuslabsgmbh/faster-whisper-large-v3-turbo`, rev. `0a363e91`); ripiego `Systran/faster-whisper-small` | `segs, info = WhisperModel("pc/modelli/whisper/large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=4).transcribe(voce, word_timestamps=True, vad_filter=True, condition_on_previous_text=False)` (poi `list(segs)`; il VAD **non** va tolto; lingua automatica) |
+| Allineamento testo incollato (**misurato**) | `stable-ts==2.19.1` | stesso modello Whisper | `r = stable_whisper.load_faster_whisper("pc/modelli/whisper/large-v3-turbo", device="cpu", compute_type="int8").align(voce, testo_incollato, language="it")` -> `[(w.word, w.start, w.end) for s in r.segments for w in s.words]` (parole piu' lunghe di circa 1,5 s da accorciare: vedi sopra) |
 
 Note per i task successivi:
 - Accordi sul mix originale (nei confronti dava lo stesso risultato della base separata, 90-99% di accordo); ritmo e altezza voce sulla base e sulla voce separate.
 - Task 4: tempo doppio (caso Da zero a cento) e numerazione delle battute.
 - Task 5: pulizia delle ottave dell'altezza voce.
-- Task 6: per primo deve provare Whisper; servono i pesi (vedi "Cosa non e' stato possibile provare").
+- Task 6: scaricare i pesi Whisper con `huggingface_hub.snapshot_download("mobiuslabsgmbh/faster-whisper-large-v3-turbo", revision="0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf", local_dir="pc/modelli/whisper/large-v3-turbo")`; ricavare le righe dai tempi delle parole (non dai segmenti Whisper); VAD sempre attivo; pulire le parole allungate dall'allineamento.
 - Il file `pc/prove/confronto.py` e' codice di prova, non di prodotto: i task non devono importarlo.
 - `pyproject.toml`: `testpaths = ["tests"]` e' relativo a `pc/`; marker `modelli` definito.

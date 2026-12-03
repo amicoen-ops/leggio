@@ -16,6 +16,7 @@ dependencies = [
     "librosa>=0.10",
     "torch>=2.4",
     "torchaudio>=2.4",
+    "imageio-ffmpeg>=0.5",             # ffmpeg incluso (decodifica e MP3), niente installazione a mano
     "audio-separator[cpu]==0.49.1",   # separazione: Mel-Band RoFormer e htdemucs
     "madmom @ git+https://github.com/CPJKU/madmom.git@27f032e8947204902c675e5e341a3faf5dc86dae",  # battiti e battute; si compila: installare prima Cython, numpy, "setuptools<81", wheel e usare --no-build-isolation
     "faster-whisper==1.2.1",          # testo con tempi per parola

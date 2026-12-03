@@ -18,10 +18,15 @@ MIDI, CSV dei tempi) sono in `pc/prove/risultati/` e non vanno nel repository.
 
 | Cosa | Esito |
 |---|---|
-| Pesi Whisper (`large-v3-turbo`, `small`) | **Rifiutato dal proxy: `huggingface.co`** (403, "no rule or network setting allows this host"). Anche il tentativo di scaricarli da altri host e' stato negato dal sistema di permessi, quindi non e' stato ritentato. |
-| Testo con tempi per parola (faster-whisper) | Non misurato. Le scelte sotto si basano sulla documentazione, non su una prova. |
-| Controllo dell'allineamento con stable-ts | Libreria installata (`stable-ts 2.19.1`) ma senza pesi Whisper non si puo' eseguire. Non verificato. |
-| Tempo del testo sulla canzone intera | Non misurato (stima nel testo sotto). |
+| Pesi Whisper (`large-v3-turbo`, `small`) | **Non scaricabili.** Prima del giro di correzioni `huggingface.co` era rifiutato (403). Nel secondo giro `huggingface.co` risponde 200 (pagine e API), ma i **file dei pesi** passano da altri host che il proxy rifiuta: `us.aws.cdn.hf.co` (rete di distribuzione, via `curl`) e `cas-server.xethub.hf.co` (download Xet di `huggingface_hub`); anche con `HF_HUB_DISABLE_XET=1` il proxy risponde "403 Forbidden (agent proxy: no rule or network setting allows this host)". Non e' stato aggirato nulla. |
+| Testo con tempi per parola (faster-whisper) | **Non misurato** (qualita', tempi, allucinazioni). Le scelte restano provvisorie e basate sulla documentazione. |
+| Controllo dell'allineamento con stable-ts | Libreria installata e importabile (verificato in venv pulito), ma senza pesi Whisper non si puo' eseguire. **Non verificato.** |
+| Tempo del testo sulla canzone intera | Non misurato. Stima 0,5-1,0x (turbo int8) su 4 core, da documentazione. |
+
+Per chiudere queste righe serve che il proxy autorizzi `us.aws.cdn.hf.co` e `cas-server.xethub.hf.co` (oppure che i file
+`model.bin`, `config.json`, `tokenizer.json`, `vocabulary.*` di `mobiuslabsgmbh/faster-whisper-large-v3-turbo` e
+`Systran/faster-whisper-small` siano messi a mano in `pc/modelli/whisper/`). Lo script e' pronto:
+`pc/.venv/bin/python prove/confronto.py prove/canzoni --fasi testo`.
 
 Tutto il resto (separazione, ritmo, accordi, altezza della voce) e' stato eseguito.
 
@@ -56,7 +61,7 @@ Caricamento dei modelli (una volta per avvio): 2-4 s per i RoFormer, meno di 1 s
 | Accordi | BTC large_voca | 1,3-1,6 | 0,01 |
 | Altezza voce | RMVPE | 12,5 | 0,05 |
 | Testo | faster-whisper (non misurato) | stima 120-250 | stima 0,5-1,0 |
-| **Totale con separazione alta** | | circa 1020 s (17 min) senza testo; circa 19-21 min con testo stimato | |
+| **Totale con separazione alta** | | circa 1020 s (17 min) senza testo; circa 19-21 min con il testo (**stima**: il testo non e' stato misurato per i pesi non scaricabili) | |
 | **Totale con separazione veloce** | | circa 220 s (3,7 min) senza testo; circa 6-8 min con testo stimato | |
 
 Estrapolazione al PC dell'utente (ipotesi, non misura): un portatile o desktop moderno con 8 o piu' core
@@ -67,17 +72,35 @@ scende di un ordine di grandezza. Il tempo reale va misurato sul PC dell'utente 
 
 ### Separazione voce / base
 
-Misure su 6 canzoni (`pc/prove/risultati/analisi_separazione*.csv`):
+Misure su 6 canzoni (`pc/prove/risultati/analisi_separazione*.csv`, script `pc/prove/analisi.py sep`). Tutte sono **proxy**, non ascolto:
 
-- Fuga di strumenti nella voce, cioe' energia della traccia "voce" nei passaggi in cui tutti i modelli concordano che nessuno canta
-  (in dB rispetto al mix, piu' basso e' meglio): Mel-Band RoFormer **-88 dB** in media, htdemucs **-38 dB**.
-  Il RoFormer produce quasi silenzio vero negli strumentali; htdemucs lascia passare batteria e chitarre a un livello
-  ancora udibile (su Da zero a cento: -33 contro -28 dB, il caso piu' difficile per entrambi).
-- Sul solo confronto tra RoFormer: BS-RoFormer (2 canzoni) non e' migliore del Mel-Band (-76 contro -88 dB su Dove e quando;
-  -100 contro -103 dB su Call Me) e costa 3-5 volte di piu' in tempo. Quindi nessun motivo per tenerlo.
-- La voce separata e' l'ingresso di testo e altezza: meno fuga strumentale significa meno note e parole inventate.
+- **Fuga di strumenti nella voce**: livello della traccia voce, in dB rispetto al mix, nei passaggi in cui tutti i modelli danno voce
+  debole (< -25 dB). I livelli sono limitati a -60 dB (sotto e' silenzio digitale; nella prima versione il pavimento era -180 dB e la media
+  "-88 dB" misurava soprattutto quello). Media su 6 canzoni: Mel-Band RoFormer **-47 dB** (mediana -51), htdemucs **-38 dB** (mediana -38).
+  Il RoFormer produce silenzio vero (a -60 dB) nel 32-76% di quei fotogrammi su 4 canzoni su 6; htdemucs mai. Sulle altre due
+  (Dove e quando, Heart of Glass) i due sono alla pari (-49 contro -49 dB; -54 contro -56 dB). Il caso peggiore per entrambi
+  e' Da zero a cento (-33 contro -28 dB).
+- **Perdita di voce** (recupero): nei passaggi cantati, energia della voce in banda 200-4000 Hz rispetto al migliore dei modelli
+  provati sulla stessa canzone (0 dB = non perde niente). Mel-Band RoFormer -0,5 dB, htdemucs -0,3 dB: **differenza sotto 1 dB**,
+  cioe' nessuno dei due perde voce in modo evidente in questo proxy; htdemucs e' leggermente meglio, il RoFormer perde di piu' su Heart of Glass (-0,9) e Venus (-0,8).
+- **Voce rimasta nella base**: nei passaggi cantati, quota di energia (200-4000 Hz) che finisce nella base invece che nella voce:
+  RoFormer -6,1 dB, htdemucs -6,6 dB. Differenza di mezzo dB; il numero dipende anche dagli strumenti, quindi vale solo come confronto
+  fra modelli sulla stessa canzone. Non dice quale dei due lascia meno voce nella base.
+- Il RoFormer produce la base come differenza esatta (mix meno voce: SNR di ricostruzione 75 dB sulle prime tre canzoni); htdemucs somma stem separati (circa 30 dB).
+- BS-RoFormer (provato su 1-2 canzoni) non e' piu' pulito del Mel-Band (-50 contro -49 dB) e costa 3-5 volte di piu' in tempo.
 
-Scelta: **Mel-Band RoFormer** per la separazione alta, **htdemucs** per quella veloce (anteprima, controllo rapido).
+**Cosa e' stato misurato e cosa no**: si e' misurata la fuga di strumenti nella voce (bene) e, in modo grossolano, la perdita di voce
+e la voce rimasta nella base (indizio, sotto 1 dB di differenza). **Non** si sono misurati artefatti, qualita' percepita, sibilanti e cori
+(non si puo' ascoltare, e non c'e' un riferimento "voce pulita" delle canzoni). La scelta si basa quindi su: base piu' pulita nelle pause
+strumentali (meglio per testo e altezza), perdita di voce non distinguibile, e su cio' che la letteratura riporta (RoFormer migliore di htdemucs sulla voce).
+Va confermata ascoltando i file in `pc/prove/risultati/<canzone>/sep_*_voce.wav`.
+
+**Obiettivo dei 10 minuti**: il Mel-Band RoFormer **non lo raggiunge**: 983 s (16,4 minuti) per una canzone di 4 minuti su questo container.
+Per la specifica ("se non si raggiunge, si sacrifica prima il tempo, non la qualita'") il RoFormer resta comunque il modello **predefinito**
+("alta", modo standard); htdemucs e' l'opzione "veloce" (3 minuti per la stessa canzone). Sul PC dell'utente il tempo potrebbe scendere
+(si veda la stima piu' sotto) ma non e' garantito.
+
+Scelta: **Mel-Band RoFormer** per la separazione alta (predefinita), **htdemucs** per quella veloce.
 
 ### Ritmo (battiti e battute)
 
@@ -87,9 +110,13 @@ Imagination 107. Su Da zero a cento madmom da' 182 bpm, il doppio del battito ch
 di "tempo doppio", da correggere nel Task 4 (se il tempo e' sopra 160 bpm, dimezzarlo).
 librosa da' solo i battiti, non l'inizio della battuta, e non basta. madmom e' piu' veloce di quanto serva (0,09x).
 
-Attenzione: madmom 0.16.1 con numpy 2 e Python 3.11 non funziona senza correzioni (vedi Scelte, "Ritmo").
-Inoltre i modelli di madmom hanno licenza **CC BY-NC-SA (solo uso non commerciale)**: va bene per un progetto personale,
-da riconsiderare se Leggio diventa un prodotto a pagamento.
+Versione di madmom: la 0.16.1 di PyPI non funziona con Python 3.11 + numpy 2 senza correzioni (alias rimossi e un errore in
+`DBNDownBeatTrackingProcessor`). Il ramo principale su GitHub (`0.17.dev0`, commit `27f032e8`) funziona **senza correzioni**: provato in un
+venv pulito, stesso risultato (115,4 bpm su Heart of Glass). Si sceglie quello; le correzioni per la 0.16.1 restano in `pc/leggio/compat.py` come ripiego.
+Rischio Windows: madmom non ha ruote (wheel) gia' compilate su PyPI e si compila con Cython; su Windows servono gli
+"Build Tools per Visual Studio" (compilatore MSVC). Non e' stato possibile provare su Windows. Ripieghi: compilare la ruota una volta
+in CI/su una macchina con MSVC e distribuirla con l'installer; oppure, se non si riesce, librosa `beat_track` (nessuna battuta) e battute assunte da 4.
+I modelli di madmom hanno licenza **CC BY-NC-SA (solo uso non commerciale)**: va bene per un progetto personale, da riconsiderare se Leggio diventa a pagamento.
 
 ### Accordi
 
@@ -125,7 +152,7 @@ Scelta: **RMVPE** per la velocita' e per il tipo di segnale; torchcrepe resta co
 
 ### Testo (non provato)
 
-Scelta provvisoria da verificare appena `huggingface.co` sara' raggiungibile: `faster-whisper` con `large-v3-turbo` in int8.
+Scelta provvisoria da verificare appena i file dei pesi saranno scaricabili (vedi sopra): `faster-whisper` con `large-v3-turbo` in int8.
 Motivi (dalla documentazione): e' molto piu' accurato di `small` sul canto e supporta l'italiano; int8 su CPU lo rende usabile.
 `small` int8 e' il ripiego se il turbo e' troppo lento sul PC dell'utente. **Non e' stata misurata ne' la qualita' ne' la velocita'.**
 Le prove di riferimento da fare appena i pesi sono disponibili: prime righe di Dove e quando e di Heart of Glass, tempi per parola crescenti
@@ -138,39 +165,54 @@ ma non eseguito per mancanza dei pesi (vedi sopra).
 
 ## Modelli e dove stanno i pesi
 
-I pesi vivono in `pc/modelli/` (ignorata da git). L'installer Windows li dovra' scaricare. Origini note:
+I pesi vivono in `pc/modelli/` (ignorata da git). L'installer Windows li dovra' scaricare e controllare con lo sha256. Verificati in questo giro
+(scaricati di nuovo e confrontati con i file in uso, tranne dove scritto):
 
-| Peso | File in `pc/modelli/` | Come/dove si scarica |
-|---|---|---|
-| Mel-Band RoFormer voce | `separatori/vocals_mel_band_roformer.ckpt` + `.yaml` | scaricato da `audio-separator` (host `github.com`, release `TRvlvr/model_repo` e `nomadkaraoke/python-audio-separator`); raggiungibile |
-| htdemucs | `separatori/955717e8-8726e21a.th` + `htdemucs.yaml` | idem tramite `audio-separator`; raggiungibile |
-| BTC | `btc_model_large_voca.pt` (12 MB), `btc_model.pt` | repository `jayg996/BTC-ISMIR19` (cartella `test/`), host `github.com`; raggiungibile. L'origine esatta non e' stata annotata durante il lavoro, da riconfermare |
-| RMVPE | `rmvpe.pt` (368 MB) | origine non annotata; la stessa rete e' pubblicata come `rmvpe.onnx` su `github.com/NewComer00/rmvpe-onnx` (release v0.2.0, raggiungibile) e come `rmvpe.pt` su `huggingface.co/lj1995/VoiceConversionWebUI` (**rifiutato dal proxy**). Da riconfermare al Task 5 |
-| Whisper large-v3-turbo / small | `whisper/` (non scaricati) | `huggingface.co` (**rifiutato dal proxy**) |
+| Peso | File in `pc/modelli/` | URL | sha256 | Licenza |
+|---|---|---|---|---|
+| Mel-Band RoFormer voce (Kimberley Jensen), 913 MB | `separatori/vocals_mel_band_roformer.ckpt` | `https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/vocals_mel_band_roformer.ckpt` (HEAD 200, 913106900 byte; la copia "ufficiale" `TRvlvr/model_repo` da' 404). Lo scarica `audio-separator` da solo | `87201f4d31afb5bc79993230fc49446918425574db48c01c405e44f365c7559e` (coincide con `model-checksums.json` di audio-separator) | MIT (scheda `KimberleyJSN/melbandroformer` su Hugging Face) |
+| Configurazione del precedente | `separatori/vocals_mel_band_roformer.yaml` | stessa cartella di release (`.../model-configs/vocals_mel_band_roformer.yaml`) | `b958b29c8f7195f0d86bee6759a33980db675c4ecaf2fcaa80fa125828e6cd38` | idem |
+| htdemucs | `separatori/955717e8-8726e21a.th` + `htdemucs.yaml` | scaricato da `audio-separator` (Demucs/Meta, host `dl.fbaipublicfiles.com` o i mirror `github.com` di audio-separator; non ricontrollato) | `.th`: `8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4`; yaml: `239c445d0b14454d541ad8bd9bb271c9e536d267e8a4625208744cbb2e7bb66c` | MIT (Demucs) |
+| BTC large_voca (12 MB) | `btc_model_large_voca.pt` | `https://raw.githubusercontent.com/jayg996/BTC-ISMIR19/master/test/btc_model_large_voca.pt` (riscaricato: identico) | `1673d23f8f9a55ae7f9e8b80a51da616debb22675b8d8b67ea6ce0ef37b0ab51` | MIT (repo `jayg996/BTC-ISMIR19`) |
+| BTC base (non scelto) | `btc_model.pt` | `https://raw.githubusercontent.com/jayg996/BTC-ISMIR19/master/test/btc_model.pt` (identico) | `71c2c5db17e8c43b8a9a9da5db36ef2d667158c07a214eba16344c154c00bf54` | MIT |
+| RMVPE (368 MB) | `rmvpe.pt` | `https://github.com/yxlllc/RMVPE/releases/download/230917/rmvpe.zip` (340 MB, sha256 dello zip `54ae40d9c066d998b94574f6ef0deea19ed1565bd655b3f0d9b1ad612fb5309c`); dentro c'e' `model.pt`, da rinominare `rmvpe.pt`. Verificato: estratto, e' identico al file in uso | `19dc1809cf4cdb0a18db93441816bc327e14e5644b72eeaae5220560c6736fe2` | **Il repository `yxlllc/RMVPE` non ha nessun file di licenza** (clonato e controllato). Una copia (diversa, 181 MB, sha256 `6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193`) e' su `huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.pt` con licenza MIT dichiarata dal progetto RVC, ma il file di pesi non si scarica (host dei file rifiutato); il formato di quella copia non e' stato controllato. **Rischio di licenza da segnalare**: per uso personale va bene, per ridistribuire nell'installer serve decidere. |
+| Whisper large-v3-turbo / small | `whisper/` (non scaricati) | Hugging Face `mobiuslabsgmbh/faster-whisper-large-v3-turbo`, `Systran/faster-whisper-small` (scheda: MIT per small); file dei pesi **rifiutati dal proxy** (`us.aws.cdn.hf.co`, `cas-server.xethub.hf.co`) | non noto | MIT (small); turbo: scheda non leggibile |
 
-Host raggiungibili: `pypi.org`, `github.com`. Rifiutato: `huggingface.co`.
+Host raggiungibili: `pypi.org`, `github.com`, `raw.githubusercontent.com`, pagine e API di `huggingface.co`. Rifiutati: `us.aws.cdn.hf.co`, `cas-server.xethub.hf.co`.
 
-I codici di BTC e RMVPE (solo inferenza) sono copiati in `pc/leggio/vendor/btc/` e `pc/leggio/vendor/rmvpe/` dai repository originali.
+Codice copiato (solo inferenza): `pc/leggio/vendor/btc/` (da `jayg996/BTC-ISMIR19`, MIT; tolti i file di valutazione, il log e le parti `__main__`;
+corretti gli alias numpy rimossi) e `pc/leggio/vendor/rmvpe/` (da `yxlllc/RMVPE`, senza licenza dichiarata, vedi sopra).
 
 ## Scelte
 
-Installazione di base (dalla cartella `pc/`, Python 3.11): `python -m venv .venv && .venv/bin/pip install -e ".[dev]"`
-(per eseguire anche la prova: `-e ".[dev,prova]"`). Versioni installate e provate: torch 2.15.0, torchaudio 2.11.1, numpy 2.4.6,
-librosa 0.11.0. `madmom` va installato dopo `Cython` e `numpy` (si compila): `pip install Cython numpy && pip install madmom==0.16.1 --no-build-isolation`.
+### Installazione (testata in un venv NUOVO, Linux, Python 3.11)
 
-| Passo | Pacchetto + versione | Modello | Installazione | Chiamata |
-|---|---|---|---|---|
-| Separazione alta | `audio-separator[cpu]==0.49.1` | `vocals_mel_band_roformer.ckpt` | `pip install "audio-separator[cpu]==0.49.1"` | `s = Separator(output_dir=d, output_format="WAV", model_file_dir="pc/modelli/separatori", mdxc_params={"segment_size": 256, "override_model_segment_size": False, "batch_size": 1, "overlap": 2, "pitch_shift": 0}); s.load_model("vocals_mel_band_roformer.ckpt"); s.separate(wav)` (da' `*_(vocals)_*.wav` e `*_(other)_*.wav`; cercare "(vocals)" in minuscolo) |
-| Separazione veloce | `audio-separator[cpu]==0.49.1` | `htdemucs.yaml` (htdemucs, `955717e8`) | idem | `s = Separator(output_dir=d, output_format="WAV", model_file_dir="pc/modelli/separatori"); s.load_model("htdemucs.yaml"); s.separate(wav)` (stem: vocals, drums, bass, other; base = somma dei non vocals) |
-| Ritmo / beat | `madmom==0.16.1` | `RNNDownBeatProcessor` + `DBNDownBeatTrackingProcessor` (modelli inclusi nel pacchetto) | vedi sopra, con le correzioni per Python 3.11 e numpy 2 (alias `collections.*`, `np.float/int/bool/object`) | `act = RNNDownBeatProcessor()(wav); b = DBNDownBeatTrackingProcessor(beats_per_bar=[3,4], fps=100)` e poi la funzione `_dbn_numpy2(b, act)` di `pc/prove/confronto.py` (il metodo originale rompe con numpy 2); risultato: matrice `(tempo in s, numero del battito nella battuta)` |
-| Accordi | codice BTC in `pc/leggio/vendor/btc/` (da `jayg996/BTC-ISMIR19`, MIT), PyTorch | `btc_model_large_voca.pt` (170 accordi, `num_chords=170`, `large_voca=True`) | nessuna (solo torch) | funzione `accordi_btc` di `pc/prove/confronto.py`: `audio_file_to_features` -> normalizza con `mean`/`std` del checkpoint -> blocchi di `timestep` -> `m.self_attn_layers` + `m.output_layer`; fa i `.lab` `inizio fine simbolo`. Usare il mix originale (basta e non aspetta la separazione) |
-| Altezza voce | codice RMVPE in `pc/leggio/vendor/rmvpe/` (da `yxlllc/RMVPE`) | `rmvpe.pt` | nessuna (solo torch) | `RMVPE(str(modelli/"rmvpe.pt"), hop_length=160).infer_from_audio(y16k, sample_rate=16000, device="cpu", thred=0.03)` su audio mono a 16 kHz della voce separata; restituisce f0 in Hz ogni 10 ms (0 = non cantato). Poi pulizia di ottava e segmentazione in note (Task 5) |
-| Testo (provvisorio, non verificato) | `faster-whisper==1.2.1` | `large-v3-turbo`, int8 (ripiego `small`) | `pip install faster-whisper==1.2.1` | `WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=4, download_root="pc/modelli/whisper").transcribe(voce, word_timestamps=True, vad_filter=True, beam_size=5)` |
-| Allineamento testo incollato (provvisorio, non verificato) | `stable-ts==2.19.1` | stesso Whisper | `pip install stable-ts==2.19.1` | `model.align(voce, testo_incollato, language="it")` con `model = stable_whisper.load_faster_whisper("large-v3-turbo", device="cpu", compute_type="int8")` |
+```
+python3.11 -m venv .venv            # Windows: py -3.11 -m venv .venv
+.venv/bin/pip install Cython numpy "setuptools<81" wheel       # Windows: .venv\Scripts\pip install ...
+.venv/bin/pip install --no-build-isolation -e ".[dev]"         # dalla cartella pc/; per la prova: ".[dev,prova]"
+```
+
+(Con `uv`: `uv venv --python 3.11 .venv` e `uv pip install --python .venv/bin/python ...` come sopra.) L'ordine conta: madmom si compila e ha bisogno
+prima di Cython, numpy e `setuptools<81` (la 82 non ha piu' `pkg_resources`, che madmom importa). Su Windows madmom richiede i Build Tools di Visual Studio
+(non provato). Con la configurazione Linux predefinita torch scarica anche i pacchetti CUDA (grandi); per solo CPU:
+`pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu` prima del resto. Versioni provate: torch 2.15.0, torchaudio 2.11.1, numpy 2.4.6, librosa 0.11.0,
+madmom 0.17.dev0 (commit `27f032e8947204902c675e5e341a3faf5dc86dae`). Verifica fatta: `python -I -c "import leggio, leggio.compat; from leggio.vendor.btc.riconosci import riconosci_accordi; from leggio.vendor.rmvpe import RMVPE; import faster_whisper, stable_whisper, audio_separator"` nel venv nuovo.
+
+| Passo | Pacchetto + versione | Modello | Chiamata (una riga) |
+|---|---|---|---|
+| Separazione alta (predefinita) | `audio-separator[cpu]==0.49.1` | `vocals_mel_band_roformer.ckpt` | `s = Separator(output_dir=d, output_format="WAV", model_file_dir="pc/modelli/separatori", mdxc_params={"segment_size": 256, "override_model_segment_size": False, "batch_size": 1, "overlap": 2, "pitch_shift": 0}); s.load_model("vocals_mel_band_roformer.ckpt"); s.separate(wav)` (da' `*_(vocals)_*.wav` e `*_(other)_*.wav`; cercare "(vocals)" in minuscolo) |
+| Separazione veloce | `audio-separator[cpu]==0.49.1` | `htdemucs.yaml` | `s = Separator(output_dir=d, output_format="WAV", model_file_dir="pc/modelli/separatori"); s.load_model("htdemucs.yaml"); s.separate(wav)` (stem: vocals, drums, bass, other; base = somma dei non vocals) |
+| Ritmo / beat | `madmom @ git+https://github.com/CPJKU/madmom.git@27f032e8947204902c675e5e341a3faf5dc86dae` (0.17.dev0) | `RNNDownBeatProcessor` + `DBNDownBeatTrackingProcessor` (inclusi) | `from leggio.compat import battiti_madmom; b = battiti_madmom(wav)` -> matrice `(tempo in s, numero del battito nella battuta)`; funziona anche con madmom 0.16.1 (correzioni in `pc/leggio/compat.py`). Da correggere in Task 4: tempo doppio (>160 bpm: dimezzare) |
+| Accordi | codice BTC in `pc/leggio/vendor/btc/` (MIT, solo torch/numpy/librosa/pyyaml) | `btc_model_large_voca.pt` (170 accordi) | `from leggio.vendor.btc.riconosci import riconosci_accordi; acc = riconosci_accordi(wav_mix, "pc/modelli/btc_model_large_voca.pt")` -> `[(inizio_s, fine_s, "C:min7")]` (passare `modello=carica_modello(pesi)` per non ricaricare). Provato in venv pulito: stesso risultato dei `.lab` della prova |
+| Altezza voce | codice RMVPE in `pc/leggio/vendor/rmvpe/` | `rmvpe.pt` | `from leggio.vendor.rmvpe import RMVPE; f0 = RMVPE("pc/modelli/rmvpe.pt", hop_length=160).infer_from_audio(y16k, sample_rate=16000, device="cpu", thred=0.03)` con `y16k` mono 16 kHz della voce separata; f0 in Hz ogni 10 ms (0 = non cantato). Poi pulizia di ottava e note (Task 5) |
+| Testo (**provvisorio, non verificato**) | `faster-whisper==1.2.1` | `large-v3-turbo`, int8 (ripiego `small`) | `WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=4, download_root="pc/modelli/whisper").transcribe(voce, word_timestamps=True, vad_filter=True, beam_size=5)` |
+| Allineamento testo incollato (**provvisorio, non verificato**) | `stable-ts==2.19.1` | stesso Whisper | `stable_whisper.load_faster_whisper("large-v3-turbo", device="cpu", compute_type="int8").align(voce, testo_incollato, language="it")` |
 
 Note per i task successivi:
-- Gli accordi si calcolano sul mix; ritmo e altezza voce su base e voce separate dal Mel-Band RoFormer (qualita' alta) o da htdemucs (veloce).
-- Il Task 4 deve correggere il tempo doppio (caso Da zero a cento) e usare le battute con numerazione dall'inizio.
-- Il Task 5 deve includere la pulizia delle ottave dell'altezza voce.
-- Il Task 6 e' il primo a poter provare Whisper: serve prima che `huggingface.co` sia raggiungibile (o che l'utente porti i pesi in `pc/modelli/whisper/`).
-- `pyproject.toml`: `testpaths = ["tests"]` e' relativo alla cartella `pc/` dove sta il file; da `pc/` equivale a `pc/tests`. Marker `modelli` definito.
+- Accordi sul mix originale (nei confronti dava lo stesso risultato della base separata, 90-99% di accordo); ritmo e altezza voce sulla base e sulla voce separate.
+- Task 4: tempo doppio (caso Da zero a cento) e numerazione delle battute.
+- Task 5: pulizia delle ottave dell'altezza voce.
+- Task 6: per primo deve provare Whisper; servono i pesi (vedi "Cosa non e' stato possibile provare").
+- Il file `pc/prove/confronto.py` e' codice di prova, non di prodotto: i task non devono importarlo.
+- `pyproject.toml`: `testpaths = ["tests"]` e' relativo a `pc/`; marker `modelli` definito.

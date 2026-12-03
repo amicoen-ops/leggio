@@ -22,6 +22,7 @@ RIS = PC / "prove" / "risultati"
 
 import confronto  # noqa: E402,F401  (applica anche le correzioni per madmom)
 
+PAVIMENTO_DB = -60.0
 SEPS = ["roformer_bs", "roformer_bs_o2", "roformer_mel_o2", "htdemucs"]
 
 
@@ -67,9 +68,12 @@ def analisi_sep():
         rv = {t: rms_frames(v[:n]) for t, v in voci.items()}
         ro = rms_frames(orig[:n])
         m = min(len(r) for r in rv.values())
-        # "passaggi senza voce": i fotogrammi in cui TUTTI i modelli danno una voce molto debole
-        # (< -45 dB rispetto al mix); "passaggi cantati": tutti i modelli concordano che c'e' voce (> -20 dB).
-        rel = np.stack([20 * np.log10((r[:m] + 1e-9) / (ro[:m] + 1e-9)) for r in rv.values()])
+        # "passaggi senza voce": i fotogrammi in cui TUTTI i modelli danno una voce debole
+        # (< -25 dB rispetto al mix); "passaggi cantati": tutti i modelli concordano che c'e' voce (> -12 dB).
+        # I livelli sono limitati in basso a PAVIMENTO_DB: sotto quel valore la traccia e' silenzio digitale
+        # e la differenza tra modelli non e' significativa (prima il pavimento era 1e-9, cioe' -180 dB, e
+        # la media "-88 dB" misurava soprattutto il silenzio).
+        rel = np.stack([np.maximum(20 * np.log10((r[:m] + 1e-9) / (ro[:m] + 1e-9)), PAVIMENTO_DB) for r in rv.values()])
         senza = (rel.max(0) < -25) & (ro[:m] > 1e-3)
         cantato = rel.min(0) > -12
         for t in voci:
@@ -89,15 +93,32 @@ def analisi_sep():
             # 3) coerenza: voce + base ~ originale (SNR in dB)
             ric = v + b
             snr = 10 * np.log10(np.sum(orig[:n] ** 2) / (np.sum((orig[:n] - ric) ** 2) + 1e-12))
-            righe.append([d.name, t, f"{fuga:.1f}", f"{corr:.3f}", f"{snr:.1f}", int(senza.sum()), int(cantato.sum())])
+            i_t = list(voci).index(t)
+            fuga_med = float(np.median(rel[i_t][senza])) if senza.any() else float("nan")
+            al_pavimento = float(np.mean(rel[i_t][senza] <= PAVIMENTO_DB + 0.01)) * 100 if senza.any() else float("nan")
+            # 4) PERDITA DI VOCE (recupero): nei passaggi cantati, energia della voce in banda 200-4000 Hz del modello
+            #    rispetto al massimo tra i modelli (0 dB = non perde niente rispetto al migliore; negativo = perde voce)
+            band = lambda x: librosa.feature.melspectrogram(y=x.mean(1), sr=sr, n_fft=4096, hop_length=2048, n_mels=64, fmin=200, fmax=4000).sum(0)
+            ev = {u: band(voci[u][:n]) for u in voci}
+            mm2 = min(min(len(e) for e in ev.values()), m)
+            mx = np.max([ev[u][:mm2] for u in ev], axis=0)
+            cs2 = cantato[:mm2]
+            recupero = float(np.mean(10 * np.log10((ev[t][:mm2][cs2] + 1e-12) / (mx[cs2] + 1e-12)))) if cs2.any() else float("nan")
+            # 5) VOCE RESIDUA NELLA BASE: nei passaggi cantati, quota dell'energia in banda 200-4000 Hz che sta nella base
+            #    invece che nella voce, in dB (piu' basso = meno voce lasciata nella base; dipende anche dagli strumenti,
+            #    quindi si confronta solo tra modelli sulla stessa canzone)
+            eb = band(b)
+            resid = float(np.mean(10 * np.log10((eb[:mm2][cs2] + 1e-12) / (eb[:mm2][cs2] + ev[t][:mm2][cs2] + 1e-12)))) if cs2.any() else float("nan")
+            righe.append([d.name, t, f"{fuga:.1f}", f"{fuga_med:.1f}", f"{al_pavimento:.0f}%", f"{corr:.3f}", f"{snr:.1f}",
+                          f"{recupero:.1f}", f"{resid:.1f}", int(senza.sum()), int(cantato.sum())])
     scrivi("analisi_separazione.csv", righe,
-           ["canzone", "modello", "fuga_nella_voce_dB(piu_basso=meglio)", "somiglianza_base_con_voce(piu_basso=meglio)", "voce+base_vs_mix_SNR_dB", "n_fotogr_senza_voce", "n_fotogr_cantati"])
+           ["canzone", "modello", "fuga_media_dB(piu_basso=meglio)", "fuga_mediana_dB", "fotogr_al_pavimento", "somiglianza_base_con_voce(piu_basso=meglio)", "voce+base_vs_mix_SNR_dB", "recupero_voce_dB(0=meglio)", "voce_residua_in_base_dB(piu_basso=meglio)", "n_fotogr_senza_voce", "n_fotogr_cantati"])
     # media per modello
     med = {}
     for r in righe:
-        med.setdefault(r[1], []).append([float(r[2]), float(r[3]), float(r[4])])
-    ris = [[t, *[f"{x:.2f}" for x in np.nanmean(np.array(v), axis=0)]] for t, v in med.items()]
-    scrivi("analisi_separazione_medie.csv", ris, ["modello", "fuga_voce_dB", "somiglianza_base_voce", "SNR_ricostruzione_dB"])
+        med.setdefault(r[1], []).append([float(r[2]), float(r[3]), float(r[5]), float(r[6]), float(r[7]), float(r[8])])
+    ris = [[t, len(v), *[f"{x:.2f}" for x in np.nanmean(np.array(v), axis=0)]] for t, v in med.items()]
+    scrivi("analisi_separazione_medie.csv", ris, ["modello", "n_canzoni", "fuga_media_dB", "fuga_mediana_dB", "somiglianza_base_voce", "SNR_ricostruzione_dB", "recupero_voce_dB", "voce_residua_in_base_dB"])
 
 
 def accordo_base(sym: str):

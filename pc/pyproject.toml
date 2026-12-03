@@ -17,7 +17,7 @@ dependencies = [
     "torch>=2.4",
     "torchaudio>=2.4",
     "audio-separator[cpu]==0.49.1",   # separazione: Mel-Band RoFormer e htdemucs
-    "madmom==0.16.1",                 # battiti e primo movimento di ogni battuta (richiede Cython e numpy prima dell'installazione)
+    "madmom @ git+https://github.com/CPJKU/madmom.git@27f032e8947204902c675e5e341a3faf5dc86dae",  # battiti e battute; si compila: installare prima Cython, numpy, "setuptools<81", wheel e usare --no-build-isolation
     "faster-whisper==1.2.1",          # testo con tempi per parola
     "stable-ts==2.19.1",              # allineamento del testo incollato
     "pretty-midi>=0.2.10",            # scrittura MIDI

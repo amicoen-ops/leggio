@@ -14,8 +14,6 @@ prove/risultati/errori.csv e prosegue con gli altri candidati.
 from __future__ import annotations
 
 import argparse
-import collections
-import collections.abc
 import csv
 import glob
 import json
@@ -32,16 +30,11 @@ import numpy as np
 
 warnings.filterwarnings("ignore")
 
-# --- compatibilita' madmom 0.16.1 con Python >= 3.10 e numpy >= 1.24 -------------
-for _n in ("MutableSequence", "Iterable", "Callable", "Mapping", "MutableMapping"):
-    if not hasattr(collections, _n):
-        setattr(collections, _n, getattr(collections.abc, _n))
-for _n, _t in (("float", float), ("int", int), ("bool", bool), ("object", object)):
-    if not hasattr(np, _n):
-        setattr(np, _n, _t)
-
 PC = Path(__file__).resolve().parent.parent  # .../pc
 sys.path.insert(0, str(PC))
+from leggio import compat  # noqa: E402
+
+compat.applica_alias()
 MODELLI = PC / "modelli"
 RISULTATI = PC / "prove" / "risultati"
 
@@ -180,31 +173,6 @@ def separa(wav: Path, outdir: Path, tag: str, canzone: str, audio_s: float):
 
 
 # ------------------------------------------------------------------ battiti
-def _dbn_numpy2(proc, act):
-    """madmom 0.16.1 con numpy 2: np.asarray(results)[:,1] fallisce (forma irregolare).
-    Rifacciamo la scelta dell'HMM migliore a mano; il resto e' identico (correct=True)."""
-    import itertools as it
-
-    from madmom.features.downbeats import _process_dbn
-
-    act = np.asarray(act)
-    risultati = list(map(_process_dbn, zip(proc.hmms, it.repeat(act))))
-    best = int(np.argmax([r[1] for r in risultati]))
-    path = risultati[best][0]
-    st = proc.hmms[best].transition_model.state_space
-    om = proc.hmms[best].observation_model
-    nb = st.state_positions[path].astype(int) + 1
-    in_battito = (om.pointers[path] >= 1).astype(int)
-    idx = np.nonzero(np.diff(in_battito))[0] + 1
-    if in_battito[0]:
-        idx = np.r_[0, idx]
-    if in_battito[-1]:
-        idx = np.r_[idx, in_battito.size]
-    beats = [int(np.argmax(act[a:b])) // 2 + a for a, b in idx.reshape((-1, 2))]
-    beats = np.array(beats, dtype=int)
-    return np.vstack((beats / float(proc.fps), nb[beats])).T
-
-
 def battiti(wav: Path, outdir: Path, canzone: str, audio_s: float, sorgente: str):
     import librosa
 
@@ -214,7 +182,7 @@ def battiti(wav: Path, outdir: Path, canzone: str, audio_s: float, sorgente: str
 
             act = RNNDownBeatProcessor()(str(wav))
             proc = DBNDownBeatTrackingProcessor(beats_per_bar=[3, 4], fps=100)
-            ris = _dbn_numpy2(proc, act)  # (tempo, posizione nella battuta)
+            ris = compat.dbn_downbeat(proc, act)  # (tempo, posizione nella battuta)
             np.savetxt(outdir / "beat_madmom.txt", ris, fmt="%.3f")
     if not (outdir / "beat_librosa.txt").exists():
         with Cronometro(canzone, "ritmo", "librosa_beat_track", audio_s, sorgente):
@@ -255,50 +223,12 @@ _btc: dict = {}
 def accordi_btc(wav: Path, lab: Path, canzone: str, audio_s: float, nota: str, voca: bool = True):
     if lab.exists():
         return
-    nome = "btc_large_voca" if voca else "btc_majmin"
-    with Cronometro(canzone, "accordi", nome, audio_s, nota):
-        import torch
+    with Cronometro(canzone, "accordi", "btc_large_voca", audio_s, nota):
+        from leggio.vendor.btc.riconosci import carica_modello, riconosci_accordi
 
-        from leggio.vendor.btc.btc_model import BTC_model
-        from leggio.vendor.btc.utils.hparams import HParams
-        from leggio.vendor.btc.utils.mir_eval_modules import audio_file_to_features, idx2chord, idx2voca_chord
-
-        if nome not in _btc:
-            cfg = HParams.load(str(PC / "leggio/vendor/btc/run_config.yaml"))
-            if voca:
-                cfg.feature["large_voca"] = True
-                cfg.model["num_chords"] = 170
-                ck = MODELLI / "btc_model_large_voca.pt"
-                idx = idx2voca_chord()
-            else:
-                ck = MODELLI / "btc_model.pt"
-                idx = idx2chord
-            m = BTC_model(config=cfg.model)
-            c = torch.load(str(ck), map_location="cpu", weights_only=False)
-            m.load_state_dict(c["model"])
-            m.eval()
-            _btc[nome] = (cfg, m, c["mean"], c["std"], idx)
-        cfg, m, mean, std, idx = _btc[nome]
-        feature, fps, _ = audio_file_to_features(str(wav), cfg)
-        feature = (feature.T - mean) / std
-        T = cfg.model["timestep"]
-        pad = T - (feature.shape[0] % T)
-        feature = np.pad(feature, ((0, pad), (0, 0)))
-        n = feature.shape[0] // T
-        x = torch.tensor(feature, dtype=torch.float32).unsqueeze(0)
-        pred = []
-        with torch.no_grad():
-            for t in range(n):
-                att, _ = m.self_attn_layers(x[:, T * t:T * (t + 1), :])
-                p, _ = m.output_layer(att)
-                pred.extend(p.squeeze().tolist())
-        righe, start, prev = [], 0.0, pred[0]
-        for i in range(1, len(pred)):
-            if pred[i] != prev:
-                righe.append((start, i * fps, idx[prev]))
-                start, prev = i * fps, pred[i]
-        righe.append((start, len(pred) * fps, idx[prev]))
-        scrivi_lab(righe, lab)
+        if "m" not in _btc:
+            _btc["m"] = carica_modello(MODELLI / "btc_model_large_voca.pt")
+        scrivi_lab(riconosci_accordi(wav, None, _btc["m"]), lab)
 
 
 # ------------------------------------------------------------------ altezza della voce

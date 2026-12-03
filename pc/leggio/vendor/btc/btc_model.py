@@ -176,23 +176,3 @@ class BTC_model(nn.Module):
         # Loss Calculation
         loss = self.output_layer.loss(self_attn_output, labels)
         return prediction, loss, weights_list, second
-
-if __name__ == "__main__":
-    config = HParams.load("run_config.yaml")
-    device = torch.device("cuda" if use_cuda else "cpu")
-
-    batch_size = 2
-    timestep = 108
-    feature_size = 144
-    num_chords = 25
-
-    features = torch.randn(batch_size,timestep,feature_size,requires_grad=True).to(device)
-    chords = torch.randint(25,(batch_size*timestep,)).to(device)
-
-    model = BTC_model(config=config.model).to(device)
-
-    prediction, loss, weights_list, second = model(features, chords)
-    print(prediction.size())
-    print(loss)
-
-

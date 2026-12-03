@@ -171,15 +171,13 @@ La lingua e' sempre giusta (anche con la prima probabilita' bassa: Da zero a cen
 Il testo intero e' piu' veloce (0,12x) dei 60 s perche' il VAD salta le parti senza voce (la voce di Heart of Glass e' presente in poche zone).
 
 **Qualita' del testo** (giudizio con le parole che conosco; non ho ascoltato):
-- **Italiano.** Il `large-v3-turbo` e' chiaramente migliore. Da zero a cento: turbo "Maracaibo 6 del mattino un cappuccino e tuffo sul lettino / Hola papito no hablo
-  espanol andale / ... Portami giu' dove non si tocca, dove la vita e' loca ... Questa notte e' nostra" (leggibile, quasi tutto corretto); `small` "Mora caibo, sei del mattino /
-  Un cappuccino e tu fosso un lettino / ... guardami giu' ... dove la vida e' loca ... tospendo a te nostra" (parole inventate: errori in circa una riga su tre).
-  Dove e quando: turbo e small sono entrambi buoni ("Senza tante parole, manda la posizione ... dimmi dove e quando"); turbo scrive "ultimo fulmine" giusto,
-  small "c'ha dall'ultimo fulmine".
-- **Inglese.** I due sono vicini. Imagination (60 s) quasi identico e giusto da tutti e due ("Could make a man of you / Imagination / Could make me love you too ... She lost her virtue ...").
-  Heart of Glass: entrambi sbagliano qualche parola ("undurable illusion", "cannot lie" invece di "adorable illusion, cannot hide"; small ha "cannot hide" giusto in un caso) ma le frasi
-  sono per lo piu' giuste ("I'm the one you're using, please don't push me aside / We could've made it cruising"). Venus: turbo meglio ("Black as a dark night she was", small "Like as a dog, not as she was").
-  Call Me: voce rada, entrambi producono poche righe plausibili ("Roll me ... Emotions"; turbo trova anche "Mon cheri / Appelez-moi", che e' nella canzone).
+- **Italiano.** Il `large-v3-turbo` e' chiaramente migliore. Da zero a cento: turbo leggibile, quasi tutto corretto anche nelle frasi in spagnolo; `small` inventa
+  parole (errori in circa una riga su tre, anche nelle frasi in spagnolo). Dove e quando: turbo e small sono entrambi buoni (strofa e ritornello quasi parola per parola);
+  in un punto il turbo scrive giusta una parola che small sbaglia (≈1 parola su 4 di quella frase).
+- **Inglese.** I due sono vicini. Imagination (60 s) quasi identico e giusto da tutti e due (strofa e ritornello).
+  Heart of Glass: entrambi sbagliano qualche parola (in una frase del ritornello 2 parole su 6 sostituite da parole dal suono simile; small ne azzecca una in un caso) ma le frasi
+  sono per lo piu' giuste. Venus: turbo meglio (primo verso giusto; small ne sbaglia circa 3 parole su 7).
+  Call Me: voce rada, entrambi producono poche righe plausibili (turbo trova anche le due brevi frasi in francese, che sono nella canzone).
 - **Righe.** Il turbo produce segmenti molto lunghi (Dove e quando: 4 segmenti da circa 10-20 s; Heart of Glass intero: un primo segmento di circa 80 s con strofa e ritornello
   uniti, in cui il turbo ha anche compresso una ripetizione). Quindi le **righe del testo vanno ricavate dai tempi delle parole** (pause, lunghezza), non dai segmenti di Whisper.
   `small` divide meglio in righe.
@@ -217,9 +215,9 @@ Scelta: **faster-whisper `large-v3-turbo` int8** (migliore sull'italiano, che e'
 | Imagination, turbo | 20 | si' | 0,35 s | 35% | mediana 10 ms, ma 90% sotto 1270 ms (14 parole) |
 | Imagination, small | 20 | si' | 0,34 s | 50% | mediana 20 ms, ma 90% sotto 988 ms (13 parole) |
 
-Risultati: l'allineamento produce un tempo per **tutte** le parole del testo dato (anche quelle che la trascrizione non aveva, come "Is all I want from you" in Imagination), e dove
+Risultati: l'allineamento produce un tempo per **tutte** le parole del testo dato (anche quelle che la trascrizione non aveva, come un verso intero di Imagination), e dove
 trascrizione e testo coincidono i tempi si sovrappongono quasi perfettamente (mediana 10-20 ms). Limiti: (1) dove c'e' una pausa fra due frasi, `stable-ts` allunga la parola prima o dopo la pausa
-(esempio: "Is" dura 2,0 s, da 9,0 a 11,0, perche' la pausa e' assorbita), cosi' i tempi grezzi dopo una pausa non sono affidabili senza una pulizia (Task 6: dividere/accorciare le parole piu' lunghe di circa 1,5 s o usare il VAD sul risultato);
+(esempio: la prima parola di quel verso dura 2,0 s, da 9,0 a 11,0, perche' la pausa e' assorbita), cosi' i tempi grezzi dopo una pausa non sono affidabili senza una pulizia (Task 6: dividere/accorciare le parole piu' lunghe di circa 1,5 s o usare il VAD sul risultato);
 (2) se il testo incollato **non corrisponde** a quello che si sente (mia prima prova su Imagination, con "Imagination" in piu' all'inizio) il testo viene comunque forzato nell'audio e i tempi di quelle parole sono sbagliati senza alcun avviso;
 il programma dovra' mostrare all'utente le parti dove la fiducia e' bassa. La misura "entro 100 ms da un attacco" (35-58%) e' simile a quella della trascrizione ed e' solo un indizio.
 
@@ -313,7 +311,7 @@ Sintomo: Venus, 3:35, solo 54 parole nella prova completa; prima parola a 26,7 s
 
 Cause misurate (voce RoFormer di Venus):
 - **Silero VAD sul canto**: la probabilita' massima di parlato nei tratti cantati va da 0,16 a 0,75 (spesso sotto 0,5, la soglia); nella strofa ripetuta di Heart of Glass (176-192 s) e' 0,00-0,08. Con il VAD: 69 parole grezze, senza: 197.
-- **Finestre di 30 s miste**: anche senza VAD, la finestra 0-30 s (strofa da 19,2 s; prima silenzio e due brevi rientri di strumenti a 3,5-6,7 e 11,1-13,8 s) da' solo «We'll be right back.»; lo stesso audio tagliato a 18-30 s da' «Goddess on the mountain top / Burning like a silver flame / The summit of beauty and love». Con il VAD, i pezzi incollati fanno riconoscere la lingua come islandese.
+- **Finestre di 30 s miste**: anche senza VAD, la finestra 0-30 s (strofa da 19,2 s; prima silenzio e due brevi rientri di strumenti a 3,5-6,7 e 11,1-13,8 s) da' solo «We'll be right back.»; lo stesso audio tagliato a 18-30 s da' i primi tre versi della strofa, giusti. Con il VAD, i pezzi incollati fanno riconoscere la lingua come islandese.
 - **Soglia -45 dBFS sulla mediana**: le 22 parole scartate per livello (Venus e Heart of Glass) erano tutte vere; Whisper sul canto fa partire la parola nel silenzio prima dell'attacco (26-50% della parola sopra soglia).
 
 Correzione (`testo.trascrivi`): tratti cantati dal livello della voce separata (`regioni_cantate`: sopra -45 dBFS, buchi < 1 s uniti, tratti < 0,3 s scartati, margine 0,25 s) passati come `clip_timestamps` con il VAD spento; scartati i segmenti con frasi fatte (`frase_inventata`) o con logprob media < -1 (decodifica fallita: Whisper ripiega su temperatura 1,0 e scrive frasi a caso, come «I don't know.» sui rientri di strumenti); una parola e' udibile se almeno un quarto della sua durata e' sopra -45 dBFS. `allinea_con_righe` non cambia (stable-ts non usa il VAD).
@@ -326,7 +324,7 @@ Correzione (`testo.trascrivi`): tratti cantati dal livello della voce separata (
 
 Nessuna parola, prima e dopo, nei tratti di 4 s o piu' senza note della melodia. Basi RoFormer usate come «voce» (6 estratti da 60 s e Heart of Glass intera): Whisper scrive solo «Thank you.», «We'll be right back.» e «Music», tutte scartate: **zero parole**.
 Costo: con molti tratti brevi il testo e' 2-4 volte piu' lento (ogni tratto occupa una finestra di 30 s). Unendo i buchi fino a 2,5 s Venus scende a 67-78 s ma perde le ripetizioni finali (173 parole); 1,5 e 2 s danno 165 parole: si resta a 1 s.
-Restano: parole sbagliate dove Whisper capisce male (Venus «Armjör vínus», Heart of Glass «What's ... and it was a guest»), vocalizzi trascritti come «mhm» o «oh» (Heart of Glass 143-160 s), testo diverso da un'esecuzione all'altra nei segmenti decodificati a temperatura alta.
+Restano: parole sbagliate dove Whisper capisce male (Venus: le due parole del ritornello diventano due parole inventate; Heart of Glass: una frase con circa metà delle parole sbagliate), vocalizzi trascritti come «mhm» o «oh» (Heart of Glass 143-160 s), testo diverso da un'esecuzione all'altra nei segmenti decodificati a temperatura alta.
 
 
 ## Testi sincronizzati da LRCLIB (Task 10, 2026-12-03)

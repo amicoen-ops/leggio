@@ -178,13 +178,13 @@ def test_frase_inventata():
     assert frase_inventata("Grazie per la visione!")
     assert frase_inventata(" Music")
     assert frase_inventata(" ♪ ♪")
-    assert not frase_inventata(" Thank you for the music, the songs I'm singing")
-    assert not frase_inventata(" Goddess on the mountaintop")
-    assert not frase_inventata(" Dimmi dove e quando")
+    assert not frase_inventata(" Thank you for the coffee and the cake")
+    assert not frase_inventata(" Gatto blu sul tetto di sera")
+    assert not frase_inventata(" Dimmi dove ci vediamo")
 
 
 def test_segmento_valido():
-    assert segmento_valido(" Goddess on the mountaintop", -0.3)
+    assert segmento_valido(" Gatto blu sul tetto di sera", -0.3)
     assert not segmento_valido(" I don't know.", -1.05)       # decodifica fallita
     assert not segmento_valido(" We'll be right back.", -0.66)  # frase inventata
 

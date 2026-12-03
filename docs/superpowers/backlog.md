@@ -46,7 +46,6 @@ Raccolte alla chiusura del piano 1 (motore). In ordine di priorità.
 
 ## Dall'interfaccia (piano 2, revisione finale, 2026-12-03)
 
-- Accordi: in Do un Si bemolle viene scritto «A#» invece di «Bb» (`pipeline.scrivi_nella_tonalita` / `armonia`): da correggere subito dopo il piano 2.
 - Telefono in orizzontale: una riga molto lunga (più di circa 12 parole) va a capo e può coprire in parte la riga prima o dopo.
 - Non provato su dispositivi veri (Android Chrome, iPad Safari): barre del browser, aree sicure, schermo acceso con il video su HTTP, latenza Bluetooth (`ctx.outputLatency` non usata).
 - Lettore: mentre carica una nuova canzone tiene in memoria anche la vecchia; uscire durante lo scaricamento non annulla i download; 4 tracce di 4 minuti occupano circa 370 MB (telefoni vecchi).

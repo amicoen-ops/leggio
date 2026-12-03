@@ -278,3 +278,29 @@ Note per i task successivi:
 - Task 6: scaricare i pesi Whisper con `huggingface_hub.snapshot_download("mobiuslabsgmbh/faster-whisper-large-v3-turbo", revision="0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf", local_dir="pc/modelli/whisper/large-v3-turbo")`; ricavare le righe dai tempi delle parole (non dai segmenti Whisper); VAD sempre attivo; pulire le parole allungate dall'allineamento.
 - Il file `pc/prove/confronto.py` e' codice di prova, non di prodotto: i task non devono importarlo.
 - `pyproject.toml`: `testpaths = ["tests"]` e' relativo a `pc/`; marker `modelli` definito.
+
+## Prova completa del motore (Task 9, `python -m leggio elabora`)
+
+Container a 4 core, solo CPU. Risultati in `pc/prove/risultati/finale/` (non versionati).
+
+| | Venus | Heart of Glass |
+|---|---|---|
+| Qualità | alta (RoFormer, predefinita) | **veloce** (htdemucs, per il tempo) |
+| Durata brano | 3:35 | 4:07 |
+| Tempo totale | 14:46 (886 s) | 5:06 (306 s) |
+| Separo la voce | 828 s | 222 s |
+| Cerco il tempo / accordi / testo / melodia / spartito | 23 / 1 / 18 / 15 / 1 s | 28 / 2 / 36 / 17 / 0 s |
+| Tonalità (Concert) | Em | C#m |
+| BPM, metro | 125, 4 | 115, 4 |
+| Accordi (dopo pulizia) | 163 | 63 |
+| Parole / righe (cantate + strumentali) | 54 / 19 + 27 | 117 / 21 + 24 |
+| Note melodia | 245 | 351 |
+| MusicXML (music21) | si apre; 112 battute, 4/4, 159 simboli d'accordo, nessuna anacrusi | si apre; 115 battute, 4/4, 61 simboli, nessuna anacrusi |
+
+Tonalità di Heart of Glass, con brano intero e note di melodia (correlazione sui profili): C#m 0,887; E 0,768; A 0,533; G#m 0,420. Con solo accordi e con solo note esce C#m in entrambi i casi. La relativa (E) è sotto la soglia del 10% (0,798), quindi non interviene la regola della radice dominante: oggi la stima dice C#m, non E. Non è stato toccato il margine. Venus: Em 0,757; A 0,599; E 0,575.
+
+Osservazioni (non è un giudizio musicale, quello è dell'utente):
+- Venus ha solo 54 parole riconosciute per un brano di 3:35 e una prima nota a 4,4 s contro la prima parola a 26,7 s: la voce separata/il VAD sembrano perdere parte del cantato, da ascoltare.
+- Venus: molte righe strumentali (27 contro 19 cantate), accordi più frequenti (A, Em7, Em, A7).
+- Heart of Glass (veloce): accordi dominati da E, A, C#m, il che torna con la sua armonia; nei dati resta un accordo "N" (nessun accordo), che le righe non mostrano.
+- L'ascolto finale («spartito leggibile / accordi giusti») resta all'utente.

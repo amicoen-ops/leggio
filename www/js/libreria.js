@@ -1,5 +1,6 @@
 // Vista libreria: elenco canzoni, caricamento, lavori in elaborazione.
 import * as api from "./api.js";
+import { passoPolling, continuaDopoErrore } from "./lavori.js";
 
 export function formattaDurata(s) {
   const t = Math.max(0, Math.round(s || 0));
@@ -26,6 +27,7 @@ export function mostraLibreria(contenitore) {
   let vivo = true;
   let timer = null;
   let giaAttivi = new Set();
+  let viste = new Set();
 
   contenitore.innerHTML = "";
   const titolo = el("h1", null, "Leggio");
@@ -143,18 +145,26 @@ export function mostraLibreria(contenitore) {
     try { const c = await api.elencoCanzoni(); if (vivo) disegnaCanzoni(c); } catch (e) { if (vivo) mostraErrore(e); }
   }
 
+  function pianifica() {
+    clearTimeout(timer); // dopo l'await: resta una sola catena di polling
+    timer = vivo ? setTimeout(aggiornaLavori, 2000) : null;
+  }
+
   async function aggiornaLavori() {
-    clearTimeout(timer);
     let lista;
-    try { lista = await api.lavori(); } catch (e) { if (vivo) mostraErrore(e); return; }
+    try { lista = await api.lavori(); } catch (e) {
+      if (!vivo) return;
+      mostraErrore(e);
+      if (continuaDopoErrore(giaAttivi)) pianifica();
+      return;
+    }
     if (!vivo) return;
-    const attivi = new Set(lista.filter((l) => l.stato === "in_coda" || l.stato === "in_corso").map((l) => l.id));
-    const finito = lista.some((l) => l.stato === "pronta" && giaAttivi.has(l.id)) ||
-      [...giaAttivi].some((id) => !lista.some((l) => l.id === id));
-    giaAttivi = attivi;
+    const passo = passoPolling(viste, lista);
+    viste = passo.viste;
+    giaAttivi = passo.attivi;
     disegnaLavori(lista.filter((l) => l.stato !== "pronta"));
-    if (finito) aggiornaCanzoni();
-    if (attivi.size) timer = setTimeout(aggiornaLavori, 2000);
+    if (passo.aggiornaCanzoni) aggiornaCanzoni();
+    if (passo.continua) pianifica(); else clearTimeout(timer);
   }
 
   aggiornaCanzoni();

@@ -21,7 +21,9 @@ function vai() {
   if (chiudi) chiudi();
   radice.innerHTML = "";
   const m = location.hash.match(/^#\/suona\/([^/]+)$/);
-  chiudi = m ? mostraSuona(radice, decodeURIComponent(m[1])) : mostraLibreria(radice);
+  let id = null;
+  if (m) { try { id = decodeURIComponent(m[1]); } catch { id = null; } }
+  chiudi = id !== null ? mostraSuona(radice, id) : mostraLibreria(radice);
 }
 
 addEventListener("hashchange", vai);

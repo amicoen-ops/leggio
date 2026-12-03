@@ -191,6 +191,7 @@ Il testo intero e' piu' veloce (0,12x) dei 60 s perche' il VAD salta le parti se
 - Con `vad_filter=False` (prova di controllo): il turbo inventa "Thank you." e "We'll be right back." (2-4 segmenti per base, 4-8 parole);
   `small` produce caratteri senza senso (cingalese, simboli, ideogrammi) su 3 basi su 6 (Dove e quando, Da zero a cento, Call Me) e nulla sulle altre.
   Quindi **il VAD non e' opzionale**: va tenuto sempre attivo.
+  *(Superato il 2026-12-03: il VAD perde gran parte del canto; ora si usano i tratti cantati della voce separata, vedi "Correzione della trascrizione" in fondo. La prova sulle basi e' stata rifatta: zero parole.)*
 
 **Tempi per parola** (sulle tracce di voce; `analisi` fatta con `librosa.onset_detect` sulla voce; sono controlli di coerenza, non misure di precisione):
 - Monotonia: tempi di inizio non decrescenti e fine >= inizio in **tutti** i 14 casi. Durata mediana di una parola 0,36-0,66 s; parole piu' lunghe di 2 s: 1-3% (solo Imagination e Dove e quando); parole sotto 50 ms: 0-5%.
@@ -301,6 +302,29 @@ Tonalità di Heart of Glass, con brano intero e note di melodia (correlazione su
 
 Osservazioni (non è un giudizio musicale, quello è dell'utente):
 - Venus ha solo 54 parole riconosciute per un brano di 3:35 e una prima nota a 4,4 s contro la prima parola a 26,7 s: la voce separata/il VAD sembrano perdere parte del cantato, da ascoltare.
+  *(Corretto il 2026-12-03: era il VAD, vedi "Correzione della trascrizione" qui sotto.)*
 - Venus: molte righe strumentali (27 contro 19 cantate), accordi più frequenti (A, Em7, Em, A7).
 - Heart of Glass (veloce): accordi dominati da E, A, C#m, il che torna con la sua armonia; nei dati resta un accordo "N" (nessun accordo), che le righe non mostrano.
 - L'ascolto finale («spartito leggibile / accordi giusti») resta all'utente.
+
+## Correzione della trascrizione (2026-12-03)
+
+Sintomo: Venus, 3:35, solo 54 parole nella prova completa; prima parola a 26,7 s, prima nota a 4,4 s.
+
+Cause misurate (voce RoFormer di Venus):
+- **Silero VAD sul canto**: la probabilita' massima di parlato nei tratti cantati va da 0,16 a 0,75 (spesso sotto 0,5, la soglia); nella strofa ripetuta di Heart of Glass (176-192 s) e' 0,00-0,08. Con il VAD: 69 parole grezze, senza: 197.
+- **Finestre di 30 s miste**: anche senza VAD, la finestra 0-30 s (strofa da 19,2 s; prima silenzio e due brevi rientri di strumenti a 3,5-6,7 e 11,1-13,8 s) da' solo «We'll be right back.»; lo stesso audio tagliato a 18-30 s da' «Goddess on the mountain top / Burning like a silver flame / The summit of beauty and love». Con il VAD, i pezzi incollati fanno riconoscere la lingua come islandese.
+- **Soglia -45 dBFS sulla mediana**: le 22 parole scartate per livello (Venus e Heart of Glass) erano tutte vere; Whisper sul canto fa partire la parola nel silenzio prima dell'attacco (26-50% della parola sopra soglia).
+
+Correzione (`testo.trascrivi`): tratti cantati dal livello della voce separata (`regioni_cantate`: sopra -45 dBFS, buchi < 1 s uniti, tratti < 0,3 s scartati, margine 0,25 s) passati come `clip_timestamps` con il VAD spento; scartati i segmenti con frasi fatte (`frase_inventata`) o con logprob media < -1 (decodifica fallita: Whisper ripiega su temperatura 1,0 e scrive frasi a caso, come «I don't know.» sui rientri di strumenti); una parola e' udibile se almeno un quarto della sua durata e' sopra -45 dBFS. `allinea_con_righe` non cambia (stable-ts non usa il VAD).
+
+| Voce separata (canzone intera) | Parole prima | Parole dopo | Prima parola prima / dopo | Prima nota | Tempo prima / dopo |
+|---|---|---|---|---|---|
+| Venus (RoFormer, 215,6 s) | 59 | 195 | 26,8 / 19,9 s | 4,4 s (rientro di strumenti) | 25 / 112 s |
+| Heart of Glass (htdemucs, 247,8 s) | 114 | 215 | 12,9 / 8,3 s | 8,5 s | 41 / 154 s |
+| Dove e quando (htdemucs, 190,4 s) | 243 | 263 | 7,6 / 7,9 s | 8,0 s | 46 / 53 s |
+
+Nessuna parola, prima e dopo, nei tratti di 4 s o piu' senza note della melodia. Basi RoFormer usate come «voce» (6 estratti da 60 s e Heart of Glass intera): Whisper scrive solo «Thank you.», «We'll be right back.» e «Music», tutte scartate: **zero parole**.
+Costo: con molti tratti brevi il testo e' 2-4 volte piu' lento (ogni tratto occupa una finestra di 30 s). Unendo i buchi fino a 2,5 s Venus scende a 67-78 s ma perde le ripetizioni finali (173 parole); 1,5 e 2 s danno 165 parole: si resta a 1 s.
+Restano: parole sbagliate dove Whisper capisce male (Venus «Armjör vínus», Heart of Glass «What's ... and it was a guest»), vocalizzi trascritti come «mhm» o «oh» (Heart of Glass 143-160 s), testo diverso da un'esecuzione all'altra nei segmenti decodificati a temperatura alta.
+

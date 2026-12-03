@@ -4,8 +4,9 @@ import pytest
 import soundfile as sf
 
 from leggio.modello import Parola
-from leggio.testo import (calcola_a_capo, in_righe, parola_udibile,
-                         rms_db_a_finestre, unisci_elisioni)
+from leggio.testo import (calcola_a_capo, frase_inventata, in_righe, parola_udibile,
+                         regioni_cantate, rms_db_a_finestre, segmento_valido,
+                         unisci_elisioni)
 
 
 def _testi(righe):
@@ -49,8 +50,13 @@ def test_soglia_livello():
     assert abs(rms[0] - (-20.0)) < 0.5
     assert parola_udibile(rms, 0.2, 0.8)
     assert not parola_udibile(rms, 1.2, 1.8)
-    # mediana: piu' di meta' della parola in zona forte -> udibile
+    # piu' di meta' della parola in zona forte -> udibile
     assert parola_udibile(rms, 0.5, 1.2)
+    # parola che parte nel silenzio prima dell'attacco: basta un quarto sopra soglia
+    y2 = np.concatenate([np.full(sr, 0.0001), np.full(sr, 0.1)])
+    rms2 = rms_db_a_finestre(y2, sr)
+    assert parola_udibile(rms2, 0.4, 1.2)       # 0,2 s su 0,8 sopra soglia (25%)
+    assert not parola_udibile(rms2, 0.2, 1.1)   # 0,1 s su 0,9 (11%)
     # parola piu' corta di una finestra e fuori dall'audio
     assert not parola_udibile(rms, 5.0, 5.01)
 
@@ -119,3 +125,65 @@ def test_elisioni():
     assert [t for t, *_ in unisci_elisioni(g)] == ["po'", "che"]
     g = [(" ciao", 0.0, 0.2, 0.9), (" amore", 0.3, 0.5, 0.8)]
     assert len(unisci_elisioni(g)) == 2
+
+
+def _rms(*tratti, finestra=0.05):
+    """Livelli a finestre: tratti (secondi, dB) consecutivi."""
+    return np.concatenate([np.full(int(round(d / finestra)), db, dtype=float)
+                           for d, db in tratti])
+
+
+def test_regioni_silenzio():
+    assert regioni_cantate(_rms((10, -80))) == []
+
+
+def test_regioni_margine_e_bordi():
+    # voce 2-4 s su 10 s: allargata di 0,25 s per lato
+    assert regioni_cantate(_rms((2, -80), (2, -20), (6, -80))) == [(1.75, 4.25)]
+    # voce dall'inizio alla fine: il margine non esce dall'audio
+    assert regioni_cantate(_rms((3, -20))) == [(0.0, 3.0)]
+
+
+def test_regioni_unisce_buchi_brevi():
+    # buco di 0,5 s: un solo tratto
+    assert regioni_cantate(_rms((1, -80), (2, -20), (0.5, -80), (2, -20), (5, -80))) \
+        == [(0.75, 5.75)]
+    # buco di 3 s: due tratti
+    assert regioni_cantate(_rms((1, -80), (2, -20), (3, -80), (2, -20), (5, -80))) \
+        == [(0.75, 3.25), (5.75, 8.25)]
+
+
+def test_regioni_margini_che_si_toccano():
+    # buco di 1,2 s (> unione) ma i margini lo coprono quasi: restano separati
+    r = regioni_cantate(_rms((1, -80), (2, -20), (1.2, -80), (2, -20), (5, -80)))
+    assert r == [(0.75, 3.25), (3.95, 6.45)]
+    # con margine di 0,7 s si sovrappongono e si uniscono
+    r = regioni_cantate(_rms((1, -80), (2, -20), (1.2, -80), (2, -20), (5, -80)),
+                        margine=0.7)
+    assert r == [(0.3, 6.9)]
+
+
+def test_regioni_scarta_tratti_brevi():
+    # 0,1 s di rumore sopra soglia: scartato
+    assert regioni_cantate(_rms((2, -80), (0.1, -30), (3, -80))) == []
+    # sotto soglia di poco: non e' voce
+    assert regioni_cantate(_rms((2, -80), (2, -46), (3, -80))) == []
+
+
+def test_frase_inventata():
+    assert frase_inventata(" We'll be right back.")
+    assert frase_inventata("Thank you.")
+    assert frase_inventata(" Transcription by CastingWords")
+    assert frase_inventata("Sottotitoli creati dalla comunità Amara.org")
+    assert frase_inventata("Grazie per la visione!")
+    assert frase_inventata(" Music")
+    assert frase_inventata(" ♪ ♪")
+    assert not frase_inventata(" Thank you for the music, the songs I'm singing")
+    assert not frase_inventata(" Goddess on the mountaintop")
+    assert not frase_inventata(" Dimmi dove e quando")
+
+
+def test_segmento_valido():
+    assert segmento_valido(" Goddess on the mountaintop", -0.3)
+    assert not segmento_valido(" I don't know.", -1.05)       # decodifica fallita
+    assert not segmento_valido(" We'll be right back.", -0.66)  # frase inventata

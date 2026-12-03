@@ -48,6 +48,7 @@ Test automatici (modelli sostituiti da finti, pochi secondi): `python -m pytest 
 3. `ritmo.analizza_ritmo` (madmom, con correzione del tempo doppio) sulla base.
 4. `accordi.riconosci_accordi` (BTC large_voca) sul mix originale.
 5. `testo.trascrivi` o `testo.allinea_con_righe` sulla voce; `melodia.altezza` (RMVPE) e `melodia.segmenta` danno le note.
+   `testo.trascrivi` non usa il VAD di Whisper (Silero riconosce poco il canto): cerca i tratti in cui la voce separata è sopra -45 dBFS (`regioni_cantate`: buchi sotto 1 s uniti, tratti sotto 0,3 s scartati, 0,25 s di margine) e li passa a faster-whisper come `clip_timestamps`, così ogni tratto è decodificato a sé e dove nessuno canta non si trascrive nulla. Scarta poi i segmenti con frasi fatte di Whisper («Thank you.», «We'll be right back.», «Music») o con decodifica fallita (logprob media < -1), le parole con probabilità < 0,3 e quelle sopra soglia per meno di un quarto della durata. Su Venus la trascrizione passa da 59 a 195 parole (dettagli in `docs/prove/2026-12-confronto-modelli.md`, «Correzione della trascrizione»).
 6. Il ritmo si estende all'indietro **una sola volta** (`ritmo.estendi_indietro`) fino al primo inizio fra prima nota e prima parola; quel ritmo unico serve a `pulisci_accordi`, `componi_righe` e `quantizza` (dentro `spartito.musicxml`), così tutto condivide le stesse battute.
 7. `tonalita.stima_tonalita` sugli accordi puliti e sulle note; si scrivono `song.json` e `melodia.musicxml`.
 

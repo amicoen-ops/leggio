@@ -12,9 +12,24 @@ from leggio.modello import Parola
 PAUSA_NUOVA_RIGA = 0.8      # s: una pausa così lunga apre una nuova riga
 MAX_PAROLE_RIGA = 9
 PROB_MINIMA = 0.3           # sotto questa probabilità la parola è scartata
+LOGPROB_MINIMA = -1.0       # segmenti sotto: decodifica fallita a ogni temperatura
 SOGLIA_DBFS = -45.0         # sotto questo livello la voce separata è "silenzio"
 FINESTRA_RMS = 0.05         # s
+QUOTA_UDIBILE = 0.25        # parte della parola che deve stare sopra SOGLIA_DBFS
 DURATA_MAX_PAROLA = 1.5     # s: oltre, l'allineamento ha assorbito una pausa
+UNIONE_REGIONI = 1.0        # s: tratti cantati separati da meno di cosi' diventano uno
+MARGINE_REGIONE = 0.25      # s: aggiunti prima e dopo ogni tratto cantato
+DURATA_MIN_REGIONE = 0.3    # s: tratti cantati piu' corti (dopo l'unione) scartati
+
+# Frasi che Whisper inventa su audio senza parole (titoli di coda di video,
+# sottotitoli, "Music"): un segmento che dice solo questo, o senza lettere ("♪"),
+# viene scartato.
+FRASI_INVENTATE = frozenset({
+    "", "music", "musica", "we'll be right back", "thank you", "thank you very much",
+    "thanks for watching", "thank you for watching", "please subscribe", "like and subscribe",
+    "grazie", "grazie a tutti", "grazie per la visione", "grazie per l'attenzione",
+})
+INIZI_INVENTATI = ("transcription by", "subtitles by", "sottotitoli", "iscriviti")
 
 _log = logging.getLogger("leggio.testo")
 _CARTELLA_MODELLI = Path(__file__).resolve().parent.parent / "modelli" / "whisper"
@@ -59,15 +74,63 @@ def rms_db_a_finestre(y: np.ndarray, sr: int, finestra: float = FINESTRA_RMS) ->
 
 
 def parola_udibile(rms_db: np.ndarray, inizio: float, fine: float,
-                   soglia_db: float = SOGLIA_DBFS, finestra: float = FINESTRA_RMS) -> bool:
-    """Vero se la mediana del livello sulla durata della parola è almeno `soglia_db`.
-    Una parola fuori dall'audio o più corta di una finestra usa la finestra d'inizio."""
+                   soglia_db: float = SOGLIA_DBFS, finestra: float = FINESTRA_RMS,
+                   quota: float = QUOTA_UDIBILE) -> bool:
+    """Vero se almeno `quota` della durata della parola è a `soglia_db` o sopra.
+    Non si chiede la maggioranza perché Whisper, sul canto, fa spesso partire la
+    parola nel silenzio prima dell'attacco. Una parola fuori dall'audio o più corta
+    di una finestra usa la finestra d'inizio."""
     a = int(inizio / finestra)
     b = max(a + 1, int(np.ceil(fine / finestra)))
     tratto = rms_db[a:b]
     if len(tratto) == 0:
         return False
-    return float(np.median(tratto)) >= soglia_db
+    return float(np.mean(tratto >= soglia_db)) >= quota
+
+
+def regioni_cantate(rms_db: np.ndarray, soglia_db: float = SOGLIA_DBFS,
+                    finestra: float = FINESTRA_RMS, unione: float = UNIONE_REGIONI,
+                    margine: float = MARGINE_REGIONE,
+                    durata_minima: float = DURATA_MIN_REGIONE) -> list[tuple[float, float]]:
+    """Tratti (inizio, fine) in secondi dove la voce separata è sopra `soglia_db`.
+
+    Tratti separati da meno di `unione` s diventano uno; quelli più corti di
+    `durata_minima` (dopo l'unione) sono scartati; ogni tratto è allargato di
+    `margine` s per lato (senza uscire dall'audio) e i tratti che si toccano sono uniti."""
+    attivo = np.asarray(rms_db) >= soglia_db
+    durata = len(attivo) * finestra
+    bordi = np.diff(np.concatenate([[0], attivo.astype(np.int8), [0]]))
+    inizi, fini = np.flatnonzero(bordi == 1), np.flatnonzero(bordi == -1)
+    uniti: list[list[float]] = []
+    for a, b in zip(inizi * finestra, fini * finestra):
+        if uniti and a - uniti[-1][1] < unione:
+            uniti[-1][1] = b
+        else:
+            uniti.append([a, b])
+    regioni: list[tuple[float, float]] = []
+    for a, b in uniti:
+        if b - a < durata_minima:
+            continue
+        a, b = max(0.0, a - margine), min(durata, b + margine)
+        if regioni and a <= regioni[-1][1]:
+            regioni[-1] = (regioni[-1][0], b)
+        else:
+            regioni.append((a, b))
+    return [(round(a, 3), round(b, 3)) for a, b in regioni]
+
+
+def segmento_valido(testo: str, logprob_media: float) -> bool:
+    """Falso se il segmento è una frase inventata o se Whisper non è riuscito a
+    decodificarlo bene a nessuna temperatura (logprob media < -1, la sua stessa
+    soglia): in quel caso il testo è estratto a caso e cambia da un'esecuzione all'altra."""
+    return logprob_media >= LOGPROB_MINIMA and not frase_inventata(testo)
+
+
+def frase_inventata(testo: str) -> bool:
+    """Vero se il segmento è solo una delle frasi che Whisper inventa sul non parlato."""
+    t = " ".join("".join(c if c.isalnum() or c in "'\u2019 " else " " for c in testo.lower())
+                 .replace("\u2019", "'").split())
+    return t in FRASI_INVENTATE or t.startswith(INIZI_INVENTATI)
 
 
 def unisci_elisioni(grezze: list[tuple[str, float, float, float]]
@@ -96,16 +159,25 @@ def trascrivi(voce_wav: Path, lingua: str | None = None,
               modello: str = "large-v3-turbo") -> list[Parola]:
     """Trascrive la voce separata con tempi per parola.
 
-    Il VAD è sempre acceso (senza, Whisper inventa testo sugli strumentali).
-    Scarta le parole con probabilità < 0,3 e quelle dove la voce è sotto -45 dBFS."""
+    Whisper ascolta solo i tratti in cui la voce separata è sopra -45 dBFS
+    (`regioni_cantate`), ognuno decodificato a sé: niente testo inventato sugli
+    strumentali e nessuna finestra di 30 s che mescola silenzio e canto (lì Whisper
+    perde la strofa e scrive frasi fatte). Il VAD di Whisper (Silero) non si usa:
+    sul canto riconosce poco. Scarta i segmenti non validi (`segmento_valido`:
+    frasi inventate o decodifica fallita), le parole con probabilità < 0,3 e
+    quelle dove la voce è sotto -45 dBFS per più di tre quarti della durata."""
     voce_wav = Path(voce_wav)
-    segmenti, _ = _whisper(modello).transcribe(
-        str(voce_wav), language=lingua, word_timestamps=True,
-        vad_filter=True, condition_on_previous_text=False)
     y, sr = _carica_mono(voce_wav)
     rms = rms_db_a_finestre(y, sr)
+    regioni = regioni_cantate(rms)
+    if not regioni:
+        return []
+    segmenti, _ = _whisper(modello).transcribe(
+        str(voce_wav), language=lingua, word_timestamps=True, vad_filter=False,
+        clip_timestamps=[t for r in regioni for t in r], condition_on_previous_text=False)
     grezze = [(w.word, float(w.start), float(w.end), float(w.probability))
-              for seg in segmenti for w in (seg.words or [])]
+              for seg in segmenti if segmento_valido(seg.text, seg.avg_logprob)
+              for w in (seg.words or [])]
     parole: list[Parola] = []
     for testo, inizio, fine, prob in unisci_elisioni(grezze):
         if not testo or prob < PROB_MINIMA or not parola_udibile(rms, inizio, fine):

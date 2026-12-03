@@ -94,3 +94,10 @@ def test_nessun_battito_errore_in_italiano(monkeypatch, battiti):
     monkeypatch.setattr(compat, "battiti_madmom", lambda wav: battiti)
     with pytest.raises(ErroreLeggio, match="Non trovo il tempo"):
         analizza_ritmo("base.wav")
+
+
+def test_estendi_indietro_puo_dare_tempi_negativi():
+    r = Ritmo(120.0, [0.4 + 0.5 * i for i in range(12)], [0.4 + 2.0 * i for i in range(3)], 4)
+    e = estendi_indietro(r, 0.1)
+    assert e.downbeats[0] == pytest.approx(-1.6) and e.beats[0] == pytest.approx(-1.6)
+    assert np.allclose(np.diff(e.beats), 0.5)  # griglia regolare, nessun tempo schiacciato a 0

@@ -56,7 +56,13 @@ def estendi_indietro(ritmo: Ritmo, t_inizio: float) -> Ritmo:
     battiti e il metro) finché il primo tempo forte cade a t_inizio o prima.
 
     Pura; se il primo tempo forte è già ≤ t_inizio restituisce il ritmo com'è.
-    I battiti rilevati prima del primo tempo forte vengono riusati."""
+    I battiti rilevati prima del primo tempo forte vengono riusati.
+
+    I tempi estrapolati possono essere negativi (prima dell'inizio del file):
+    succede quando si canta subito, prima del primo tempo forte. È voluto: la
+    battuta d'attacco comincia "prima dell'audio" e la griglia resta regolare;
+    portarli a 0 sposterebbe battiti e battute. Chi legge song.json deve
+    accettare battiti e tempi forti < 0."""
     if not ritmo.beats or not ritmo.downbeats or ritmo.downbeats[0] <= t_inizio:
         return ritmo
     b = list(ritmo.beats)

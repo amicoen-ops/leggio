@@ -253,3 +253,25 @@ def test_allinea_tratto_vuoto(monkeypatch):
     audio16 = np.zeros(5 * 16000, dtype=np.float32)
     assert testo.allinea_tratto(audio16, 4.99, 6.0, "gatto", "it") == ([], 0.0)
     assert testo.allinea_tratto(audio16, 1.0, 3.0, "  ", "it") == ([], 0.0)
+
+
+def test_whisper_usa_tutti_i_core(monkeypatch):
+    import sys
+    import types
+
+    from leggio import testo
+    visto = {}
+
+    class Finto:
+        def __init__(self, percorso, **kw):
+            visto.update(kw)
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=Finto))
+    monkeypatch.setattr(testo, "_modelli_whisper", {})
+    monkeypatch.setattr(testo.os, "cpu_count", lambda: 12)
+    testo._whisper("prova")
+    assert visto["cpu_threads"] == 12
+    monkeypatch.setattr(testo, "_modelli_whisper", {})
+    monkeypatch.setattr(testo.os, "cpu_count", lambda: None)
+    testo._whisper("prova")
+    assert visto["cpu_threads"] == 1

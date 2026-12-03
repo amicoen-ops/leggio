@@ -146,7 +146,6 @@ def musicxml(song: Song, strumento: str, griglia: int | None = None) -> str:
     griglia = griglia or song.griglia
     semitoni = STRUMENTI[strumento]
     dest = tonalita_scritta(song.tonalita, semitoni)
-    bemolli = _usa_bemolli(dest)
     metro = song.ritmo.metro if song.ritmo.metro in (3, 4, 6) else 4
     u = unita_per_beat(griglia, metro)
     lung = u * metro

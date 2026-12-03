@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import io
 import logging
+import os
 import warnings
 from pathlib import Path
 
@@ -51,7 +52,8 @@ def _whisper(nome: str):
     if nome not in _modelli_whisper:
         from faster_whisper import WhisperModel
         _modelli_whisper[nome] = WhisperModel(
-            _percorso_modello(nome), device="cpu", compute_type="int8", cpu_threads=4)
+            _percorso_modello(nome), device="cpu", compute_type="int8",
+            cpu_threads=max(1, os.cpu_count() or 1))
     return _modelli_whisper[nome]
 
 

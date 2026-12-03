@@ -21,7 +21,6 @@ dependencies = [
     "madmom @ git+https://github.com/CPJKU/madmom.git@27f032e8947204902c675e5e341a3faf5dc86dae",  # battiti e battute; si compila: installare prima Cython, numpy, "setuptools<81", wheel e usare --no-build-isolation
     "faster-whisper==1.2.1",          # testo con tempi per parola
     "stable-ts==2.19.1",              # allineamento del testo incollato
-    "pretty-midi>=0.2.10",            # scrittura MIDI
     "music21>=9.1",                   # spartito, trasposizione
 ]
 
@@ -29,6 +28,7 @@ dependencies = [
 # Solo per la prova comparativa (pc/prove/): non servono al prodotto.
 prova = [
     "torchcrepe==0.0.24",
+    "pretty-midi>=0.2.10",            # MIDI d'ascolto della melodia in prove/confronto.py
     "chord-extractor==0.1.3",
 ]
 dev = ["pytest>=8"]

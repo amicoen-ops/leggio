@@ -12,6 +12,13 @@ repository: stanno in `pc/modelli/` (ignorata da git); URL e sha256 sono in
 | BTC (Bi-directional Transformer for Chord recognition), solo inferenza | `pc/leggio/vendor/btc/` | [jayg996/BTC-ISMIR19](https://github.com/jayg996/BTC-ISMIR19) (Jonggwon Park, ISMIR 2019) | MIT, Copyright (c) 2019 Jonggwon Park: testo in `pc/leggio/vendor/btc/LICENSE` |
 | RMVPE (altezza della voce), solo inferenza | `pc/leggio/vendor/rmvpe/` | [yxlllc/RMVPE](https://github.com/yxlllc/RMVPE) | **Nessuna licenza dichiarata**: il repository non ha un file di licenza (controllato il 2026-12-03). Vedi «Da decidere» qui sotto |
 
+## Caratteri della pagina (copiati nel repository)
+
+| Cosa | Dove | Origine | Licenza |
+|---|---|---|---|
+| Oxanium (latin, pesi 400 e 600, woff2) | `www/vendor/fonts/` | pacchetto npm `@fontsource/oxanium` 5.3.0 (progetto sevmeyer/oxanium) | SIL OFL 1.1: testo in `www/vendor/fonts/LICENSE-oxanium.txt` |
+| Rajdhani (latin, pesi 400 e 600, woff2) | `www/vendor/fonts/` | pacchetto npm `@fontsource/rajdhani` 5.3.0 (Indian Type Foundry) | SIL OFL 1.1: testo in `www/vendor/fonts/LICENSE-rajdhani.txt` |
+
 ## Pesi dei modelli (scaricati a parte, in `pc/modelli/`)
 
 | Modello | Usato per | Origine | Licenza |

@@ -8,8 +8,8 @@ Prende un file audio (mp3, wav, m4a... qualunque cosa legga ffmpeg) e prepara un
 - `base.mp3` e `voce.mp3`: la canzone senza voce e la sola voce;
 - `voce_solista.mp3` e `cori.mp3`: la voce divisa in solista e cori (solo in qualità normale, non con `--veloce`);
 - `sax.mp3` e `base_senza_sax.mp3`: il sax e la base senza sax (solo con `--togli-sax`);
-- in `song.json` il campo `tracce` elenca le tracce del mixer con i volumi iniziali (base 1, cori 0,3, voce solista e sax 0);
 - `song.json`: tonalità, tempo, accordi, parole con i tempi, righe di testo con gli accordi sopra le parole (e righe solo strumentali), note della melodia;
+- in `song.json` il campo `tracce` elenca le tracce del mixer con i volumi iniziali (base e base senza sax 1, cori 0,3, voce solista, voce e sax 0; in qualità veloce non ci sono i cori e la voce resta intera); i file da usare sono quelli elencati qui, non tutti gli mp3 della cartella (una rielaborazione nella stessa cartella può lasciare file vecchi);
 - `melodia.musicxml`: lo spartito della melodia con accordi e sillabe, in tonalità reale (Concert pitch);
 - `testo.lrc` (o `testo.txt`): il testo trovato online, se c'è. Resta solo sul PC.
 

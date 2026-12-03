@@ -54,7 +54,8 @@ def finti(monkeypatch):
         progresso(1.0)
         y, sr = sf.read(str(voce))
         a, b = cartella / "voce_solista.wav", cartella / "cori.wav"
-        sf.write(str(a), y, sr)
+        # livelli diversi: i test controllano quale file finisce in quale mp3
+        sf.write(str(a), y * 0.1, sr)
         sf.write(str(b), y, sr)
         return a, b
 
@@ -63,7 +64,7 @@ def finti(monkeypatch):
         progresso(1.0)
         y, sr = sf.read(str(base))
         a, b = cartella / "sax.wav", cartella / "base_senza_sax.wav"
-        sf.write(str(a), y, sr)
+        sf.write(str(a), y * 0.1, sr)
         sf.write(str(b), y, sr)
         return a, b
 
@@ -538,3 +539,19 @@ def test_cli_togli_sax(tmp_path, mix, monkeypatch, capsys):
     assert main(["elabora", str(mix), "--out", str(tmp_path / "o"), "--togli-sax"]) == 0
     assert visto["opzioni"].togli_sax is True
     assert "Tracce: base, voce solista, cori" in capsys.readouterr().out
+
+
+def _rms_mp3(p):
+    from leggio import audio
+    wav = p.with_suffix(".prova.wav")
+    audio.decodifica(p, wav)
+    y, _ = sf.read(str(wav))
+    return float(np.sqrt(np.mean(np.square(y))))
+
+
+def test_mp3_delle_tracce_nel_file_giusto(tmp_path, mix, finti):
+    elabora(mix, tmp_path / "c", Opzioni(togli_sax=True))
+    c = tmp_path / "c"
+    # i finti scrivono la traccia principale a 0,1 e il resto a 1
+    assert _rms_mp3(c / "cori.mp3") > 5 * _rms_mp3(c / "voce_solista.mp3")
+    assert _rms_mp3(c / "base_senza_sax.mp3") > 5 * _rms_mp3(c / "sax.mp3")

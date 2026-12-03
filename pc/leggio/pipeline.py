@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import (accordi, aggancio, audio, melodia, modello, ritmo, separazione, spartito, testo,
+from . import (accordi, aggancio, armonia, audio, melodia, modello, ritmo, separazione, spartito, testo,
                testo_online, tonalita)
-from .modello import Song
+from .modello import Accordo, Song
 
 # passi e pesi d'avanzamento (somma 100)
 PASSI = [("Preparo l'audio", 2), ("Separo la voce", 50), ("Cerco il tempo", 5),
@@ -53,6 +53,19 @@ def _testo_da_lrclib(voce_wav: Path, cartella: Path, titolo: str | None, artista
     if controllo is not None:
         _log.info("Testo LRCLIB: righe %s.", {st: controllo.stati.count(st) for st in set(controllo.stati)})
     return parole, a_capo
+
+
+def scrivi_nella_tonalita(accordi_: list[Accordo], tono: str) -> list[Accordo]:
+    """Nomi degli accordi scritti secondo la tonalità (BTC usa solo i diesis:
+    in Fa si scrive Bb, non A#)."""
+    out = []
+    for a in accordi_:
+        try:
+            simbolo = armonia.trasporta(a.simbolo, 0, tono)
+        except ValueError:  # simbolo non riconosciuto: lo si lascia com'è
+            simbolo = a.simbolo
+        out.append(Accordo(a.inizio, a.fine, simbolo))
+    return out
 
 
 def _nessun_avanzamento(messaggio: str, frazione: float) -> None:
@@ -127,6 +140,7 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
             rit = ritmo.estendi_indietro(rit, min(inizi_canto))
         puliti = accordi.pulisci_accordi(grezzi, rit)
         tono = tonalita.stima_tonalita(puliti, note)
+        puliti = scrivi_nella_tonalita(puliti, tono)
         righe = aggancio.componi_righe(testo.in_righe(parole, a_capo), puliti, rit)
         song = Song(modello.VERSIONE, re.sub(r"\W+", "-", sorgente.stem.lower()).strip("-") or "canzone",
                     titolo or sorgente.stem, artista or "", durata, tono, rit, puliti, parole,

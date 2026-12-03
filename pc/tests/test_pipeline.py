@@ -289,3 +289,22 @@ def test_elabora_rende_disponibile_ffmpeg(tmp_path, mix, finti, monkeypatch):
     monkeypatch.setattr(pipeline.audio, "assicura_ffmpeg", lambda *a: chiamate.append(a))
     elabora(mix, tmp_path / "c")
     assert chiamate == [()]
+
+
+def test_accordi_scritti_nella_tonalita(tmp_path, mix, finti, monkeypatch):
+    monkeypatch.setattr(pipeline.accordi, "riconosci_accordi",
+                        lambda w: [Accordo(2.0, 6.0, "A#"), Accordo(6.0, 10.0, "F")])
+    monkeypatch.setattr(pipeline.tonalita, "stima_tonalita", lambda acc, note: "F")
+    song = elabora(mix, tmp_path / "c")
+    assert [a.simbolo for a in song.accordi] == ["Bb", "F"]
+    simboli = {s for r in song.righe for s in list(r.accordi.values()) + r.strumentale}
+    assert "A#" not in simboli and "Bb" in simboli
+    assert [a.simbolo for a in carica_json(tmp_path / "c" / "song.json").accordi] == ["Bb", "F"]
+    assert "A#" not in (tmp_path / "c" / "melodia.musicxml").read_text(encoding="utf-8")
+
+
+def test_scrivi_nella_tonalita():
+    from leggio.pipeline import scrivi_nella_tonalita
+    acc = [Accordo(0, 1, "A#m7"), Accordo(1, 2, "D#"), Accordo(2, 3, "N"), Accordo(3, 4, "Bb")]
+    assert [a.simbolo for a in scrivi_nella_tonalita(acc, "Gm")] == ["Bbm7", "Eb", "N", "Bb"]
+    assert [a.simbolo for a in scrivi_nella_tonalita(acc, "E")] == ["A#m7", "D#", "N", "A#"]

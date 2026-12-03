@@ -13,8 +13,13 @@ import soundfile as sf
 DURATA_MINIMA = 10.0
 
 
-class ErroreAudio(Exception):
-    """Errore con messaggio in italiano, pronto da mostrare all'utente."""
+class ErroreLeggio(Exception):
+    """Errore previsto, con messaggio in italiano pronto da mostrare all'utente
+    (il comando lo stampa senza traceback)."""
+
+
+class ErroreAudio(ErroreLeggio):
+    """File audio non leggibile, troppo corto o MP3 non scrivibile."""
 
 
 def _ffmpeg(argomenti: list[str]) -> subprocess.CompletedProcess:

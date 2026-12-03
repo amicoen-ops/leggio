@@ -10,6 +10,7 @@ from leggio import pipeline
 from leggio.__main__ import main
 from leggio.modello import Accordo, Nota, Parola, Ritmo, carica_json
 from leggio.pipeline import Opzioni, elabora
+from leggio.ritmo import analizza_ritmo as _analizza_ritmo_vero
 from leggio.testo_online import TestoOnline as Online
 
 SR = 44100
@@ -92,6 +93,7 @@ def finti(monkeypatch):
     monkeypatch.setattr(pipeline.melodia, "segmenta",
                         lambda t, f, c: [Nota(60, 2.5, 3.0), Nota(62, 3.0, 3.5), Nota(64, 5.0, 5.5)])
     chiamate["parole"] = parole
+    monkeypatch.setattr(pipeline, "pesi_mancanti", lambda qualita: [])  # pesi finti: non servono
     return chiamate
 
 
@@ -308,3 +310,73 @@ def test_scrivi_nella_tonalita():
     acc = [Accordo(0, 1, "A#m7"), Accordo(1, 2, "D#"), Accordo(2, 3, "N"), Accordo(3, 4, "Bb")]
     assert [a.simbolo for a in scrivi_nella_tonalita(acc, "Gm")] == ["Bbm7", "Eb", "N", "Bb"]
     assert [a.simbolo for a in scrivi_nella_tonalita(acc, "E")] == ["A#m7", "D#", "N", "A#"]
+
+
+def test_pesi_mancanti_errore_in_italiano_prima_della_separazione(tmp_path, mix, finti, monkeypatch):
+    from leggio.audio import ErroreLeggio
+    mancante = tmp_path / "modelli" / "rmvpe.pt"
+    monkeypatch.setattr(pipeline, "pesi_mancanti", lambda qualita: [mancante])
+    with pytest.raises(ErroreLeggio, match="Mancano i file dei pesi") as e:
+        elabora(mix, tmp_path / "c")
+    assert "rmvpe.pt" in str(e.value) and str(mancante.parent) in str(e.value)
+    assert "qualita" not in finti  # la separazione non è partita
+    assert not (tmp_path / "c" / "_mix.wav").exists()
+
+
+def test_pesi_mancanti_per_qualita(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline.separazione, "CARTELLA_MODELLI", tmp_path / "sep")
+    monkeypatch.setattr(pipeline.accordi, "PESI_BTC", tmp_path / "btc.pt")
+    monkeypatch.setattr(pipeline.melodia, "PESI_RMVPE", tmp_path / "rmvpe.pt")
+    (tmp_path / "btc.pt").write_bytes(b"x")
+    nomi = lambda q: [p.name for p in pipeline.pesi_mancanti(q)]
+    assert nomi("alta") == ["vocals_mel_band_roformer.ckpt", "vocals_mel_band_roformer.yaml", "rmvpe.pt"]
+    assert nomi("veloce") == ["htdemucs.yaml", "955717e8-8726e21a.th", "rmvpe.pt"]
+
+
+def test_cli_pesi_mancanti_codice_2_senza_traceback(tmp_path, mix, finti, monkeypatch, capsys):
+    monkeypatch.setattr(pipeline, "pesi_mancanti", lambda q: [tmp_path / "btc_model_large_voca.pt"])
+    assert main(["elabora", str(mix), "--out", str(tmp_path / "o")]) == 2
+    err = capsys.readouterr().err
+    assert "btc_model_large_voca.pt" in err and "Traceback" not in err
+
+
+def test_cli_nessun_battito_codice_2(tmp_path, mix, finti, monkeypatch, capsys):
+    from leggio import compat
+    monkeypatch.setattr(pipeline.ritmo, "analizza_ritmo", _analizza_ritmo_vero)
+    monkeypatch.setattr(compat, "battiti_madmom", lambda wav: np.zeros((0, 2)))
+    assert main(["elabora", str(mix), "--out", str(tmp_path / "o")]) == 2
+    err = capsys.readouterr().err
+    assert "Non trovo il tempo" in err and "Traceback" not in err
+
+
+def test_cli_errore_imprevisto_codice_1(tmp_path, mix, monkeypatch, capsys):
+    def esplode(*a, **k):
+        raise RuntimeError("guasto interno")
+
+    monkeypatch.delenv("LEGGIO_DEBUG", raising=False)
+    monkeypatch.setattr(pipeline, "elabora", esplode)
+    assert main(["elabora", str(mix), "--out", str(tmp_path / "o")]) == 1
+    err = capsys.readouterr().err
+    assert "Errore imprevisto: guasto interno" in err and "Traceback" not in err
+    monkeypatch.setenv("LEGGIO_DEBUG", "1")
+    assert main(["elabora", str(mix), "--out", str(tmp_path / "o")]) == 1
+    assert "Traceback" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("dati", [
+    "﻿perché sì\nseconda riga".encode("utf-8"),   # Blocco note: UTF-8 con BOM
+    "perché sì\nseconda riga".encode("utf-8"),
+    "perché sì\nseconda riga".encode("cp1252"),        # vecchio ANSI di Windows
+])
+def test_cli_testo_bom_e_cp1252(tmp_path, mix, monkeypatch, dati):
+    from test_modello import esempio_song
+    visto = {}
+
+    def elabora_finto(sorgente, cartella, opzioni, progresso):
+        visto["testo"] = opzioni.testo_incollato
+        return esempio_song()
+
+    (tmp_path / "t.txt").write_bytes(dati)
+    monkeypatch.setattr(pipeline, "elabora", elabora_finto)
+    assert main(["elabora", str(mix), "--out", str(tmp_path / "o"), "--testo", str(tmp_path / "t.txt")]) == 0
+    assert visto["testo"] == "perché sì\nseconda riga"

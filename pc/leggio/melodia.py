@@ -26,7 +26,7 @@ NOTA_MINIMA = 0.09          # s: note più brevi scartate
 BUCO_MASSIMO = 0.12         # s: buchi non sonori più brevi ricuciti
 PASSAGGIO_MASSIMO = 0.20    # s: note di passaggio di una scivolata più brevi di così unite
 
-_PESI_RMVPE = Path(__file__).resolve().parent.parent / "modelli" / "rmvpe.pt"
+PESI_RMVPE = Path(__file__).resolve().parent.parent / "modelli" / "rmvpe.pt"
 _modelli: dict[str, object] = {}
 
 
@@ -35,10 +35,12 @@ _modelli: dict[str, object] = {}
 def _rmvpe():
     """Carica RMVPE una sola volta per processo."""
     if "rmvpe" not in _modelli:
-        if not _PESI_RMVPE.exists():
-            raise FileNotFoundError(f"Pesi di RMVPE mancanti: {_PESI_RMVPE}")
+        if not PESI_RMVPE.exists():
+            from .audio import ErroreLeggio
+            raise ErroreLeggio(f"Manca il file dei pesi di RMVPE ({PESI_RMVPE.name}): "
+                               f"va messo nella cartella {PESI_RMVPE.parent}")
         from .vendor.rmvpe import RMVPE
-        _modelli["rmvpe"] = RMVPE(str(_PESI_RMVPE), hop_length=HOP_RMVPE)
+        _modelli["rmvpe"] = RMVPE(str(PESI_RMVPE), hop_length=HOP_RMVPE)
     return _modelli["rmvpe"]
 
 

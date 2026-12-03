@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .audio import ErroreLeggio
 from .modello import Ritmo
 
 SOGLIA_BPM = 150.0
@@ -81,10 +82,12 @@ def analizza_ritmo(base_wav: Path) -> Ritmo:
     from .compat import battiti_madmom
 
     m = battiti_madmom(base_wav)
-    if len(m) < 2:
-        raise ValueError(f"Nessun battito trovato in {base_wav}")
-    beats = [float(t) for t in m[:, 0]]
-    downbeats = [float(t) for t, n in m if int(n) == 1]
+    beats = [float(t) for t in m[:, 0]] if len(m) else []
+    downbeats = [float(t) for t, n in m if int(n) == 1] if len(m) else []
+    if len(beats) < 2 or not downbeats:
+        raise ErroreLeggio(
+            "Non trovo il tempo della canzone: nella base non si sentono battiti regolari "
+            "(brano a cappella o a tempo libero?). Leggio per ora funziona solo con brani a tempo.")
     bpm = 60.0 / float(np.median(np.diff(beats)))
     metro = metro_da_battiti(beats, downbeats)
     return dimezza_se_veloce(Ritmo(bpm, beats, downbeats, metro))

@@ -1,6 +1,7 @@
-from leggio.modello import Ritmo
+import numpy as np
 import pytest
 
+from leggio.modello import Ritmo
 from leggio.ritmo import dimezza_se_veloce, estendi_indietro, metro_da_battiti
 
 
@@ -83,3 +84,13 @@ def test_estendi_indietro_usa_il_primo_intervallo():
     r = estendi_indietro(Ritmo(120.0, beats, [5.0, 7.1], 4), 4.0)
     assert r.downbeats[0] == pytest.approx(5.0 - 4 * 0.6)
     assert r.beats[:4] == pytest.approx([5.0 - 2.4, 5.0 - 1.8, 5.0 - 1.2, 5.0 - 0.6])
+
+
+@pytest.mark.parametrize("battiti", [np.zeros((0, 2)), np.array([[1.0, 1]]), np.array([[1.0, 2], [1.5, 3]])])
+def test_nessun_battito_errore_in_italiano(monkeypatch, battiti):
+    from leggio import compat
+    from leggio.audio import ErroreLeggio
+    from leggio.ritmo import analizza_ritmo
+    monkeypatch.setattr(compat, "battiti_madmom", lambda wav: battiti)
+    with pytest.raises(ErroreLeggio, match="Non trovo il tempo"):
+        analizza_ritmo("base.wav")

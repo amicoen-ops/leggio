@@ -23,6 +23,14 @@ GUADAGNO_INGRESSO = 0.5
 
 # qualita -> nome del modello in audio-separator
 MODELLI = {"alta": "vocals_mel_band_roformer.ckpt", "veloce": "htdemucs.yaml"}
+# file che devono essere in CARTELLA_MODELLI (altrimenti audio-separator li scaricherebbe)
+FILE_MODELLI = {"alta": ["vocals_mel_band_roformer.ckpt", "vocals_mel_band_roformer.yaml"],
+                "veloce": ["htdemucs.yaml", "955717e8-8726e21a.th"]}
+
+
+def pesi_richiesti(qualita: str) -> list[Path]:
+    """File dei pesi del separatore per la qualità data."""
+    return [CARTELLA_MODELLI / n for n in FILE_MODELLI[qualita]]
 
 
 def _crea_separatore(qualita: str, cartella_uscita: Path):

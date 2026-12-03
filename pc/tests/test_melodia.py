@@ -315,7 +315,7 @@ def test_altezza_rmvpe_su_tono_sintetico(tmp_path):
 
     from leggio import melodia
 
-    if not melodia._PESI_RMVPE.exists():
+    if not melodia.PESI_RMVPE.exists():
         pytest.skip("pesi di RMVPE assenti")
     sr = 44100
     tt = np.arange(int(1.5 * sr)) / sr
@@ -329,3 +329,13 @@ def test_altezza_rmvpe_su_tono_sintetico(tmp_path):
     assert np.median(f0[centro]) == pytest.approx(440, rel=0.02)
     assert np.median(conf[centro]) > 0.5
     assert [n.midi for n in segmenta(t, f0, conf)] == [69]
+
+
+def test_pesi_rmvpe_mancanti_errore_in_italiano(tmp_path, monkeypatch):
+    from leggio import melodia
+    from leggio.audio import ErroreLeggio
+    monkeypatch.setattr(melodia, "PESI_RMVPE", tmp_path / "rmvpe.pt")
+    monkeypatch.setattr(melodia, "_modelli", {})
+    with pytest.raises(ErroreLeggio, match="rmvpe.pt") as e:
+        melodia._rmvpe()
+    assert str(tmp_path) in str(e.value)

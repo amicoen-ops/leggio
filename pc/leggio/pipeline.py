@@ -55,6 +55,26 @@ def _testo_da_lrclib(voce_wav: Path, cartella: Path, titolo: str | None, artista
     return parole, a_capo
 
 
+def pesi_mancanti(qualita: str) -> list[Path]:
+    """File dei pesi dei modelli che servono e non ci sono (Whisper escluso: se
+    manca in pc/modelli/whisper lo scarica faster-whisper)."""
+    richiesti = [*separazione.pesi_richiesti(qualita), accordi.PESI_BTC, melodia.PESI_RMVPE]
+    return [p for p in richiesti if not Path(p).is_file()]
+
+
+def controlla_pesi(qualita: str) -> None:
+    """ErroreLeggio in italiano, con l'elenco dei file e la cartella dove vanno,
+    se manca qualche peso: meglio saperlo subito che dopo 15 minuti di separazione."""
+    if qualita not in separazione.MODELLI:
+        raise ValueError(f"qualita sconosciuta: {qualita!r} (usare 'alta' o 'veloce')")
+    mancanti = pesi_mancanti(qualita)
+    if mancanti:
+        elenco = "\n".join(f"  - {p.name} (nella cartella {p.parent})" for p in mancanti)
+        raise audio.ErroreLeggio(
+            "Mancano i file dei pesi dei modelli:\n" + elenco + "\nCome scaricarli: "
+            "docs/funzioni/motore.md, sezione «Installazione su Windows».")
+
+
 def scrivi_nella_tonalita(accordi_: list[Accordo], tono: str) -> list[Accordo]:
     """Nomi degli accordi scritti secondo la tonalità (BTC usa solo i diesis:
     in Fa si scrive Bb, non A#)."""
@@ -95,6 +115,7 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
     try:
         passo(0)
         durata = audio.decodifica(sorgente, mix)
+        controlla_pesi(opzioni.qualita)  # subito, prima dei passi lunghi
         titolo, artista = testo_online.leggi_tag(sorgente)
         shutil.copyfile(sorgente, cartella / f"originale{sorgente.suffix.lower()}")
         passo(0, 1.0)

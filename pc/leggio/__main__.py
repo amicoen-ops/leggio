@@ -1,10 +1,12 @@
 """Riga di comando: python -m leggio elabora <file> --out <cartella>."""
 import argparse
+import os
 import sys
 import time
+import traceback
 from pathlib import Path
 
-from .audio import ErroreAudio
+from .audio import ErroreLeggio
 
 
 def _minuti(s: float) -> str:
@@ -18,12 +20,22 @@ def _fonte(song, cartella: Path) -> str:
     return {"incollato": "incollato"}.get(song.fonte_testo, "dalla voce")
 
 
+def leggi_testo(percorso: Path) -> str:
+    """Legge il testo da allineare: UTF-8 (anche con BOM, come lo salva il Blocco
+    note di Windows), altrimenti Windows-1252."""
+    dati = percorso.read_bytes()
+    try:
+        return dati.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return dati.decode("cp1252", errors="replace")
+
+
 def _elabora(args) -> int:
     from .pipeline import Opzioni, elabora
 
     try:
-        testo = Path(args.testo).read_text(encoding="utf-8") if args.testo else None
-    except (OSError, UnicodeDecodeError) as e:
+        testo = leggi_testo(Path(args.testo)) if args.testo else None
+    except OSError as e:
         print(f"Non riesco a leggere il file di testo {args.testo}: {e.strerror or e}", file=sys.stderr)
         return 2
     opzioni = Opzioni(qualita="veloce" if args.veloce else "alta", lingua=args.lingua,
@@ -47,9 +59,16 @@ def _elabora(args) -> int:
     inizio = time.monotonic()
     try:
         song = elabora(Path(args.file), Path(args.out), opzioni, progresso)
-    except ErroreAudio as e:
+    except ErroreLeggio as e:
         print(str(e), file=sys.stderr)
         return 2
+    except Exception as e:  # noqa: BLE001 - mai un traceback in inglese all'utente
+        print(f"Errore imprevisto: {e}", file=sys.stderr)
+        if os.environ.get("LEGGIO_DEBUG"):
+            traceback.print_exc()
+        else:
+            print("(Per i dettagli tecnici: impostare LEGGIO_DEBUG=1 e rilanciare.)", file=sys.stderr)
+        return 1
     totale = time.monotonic() - inizio
     if stato["msg"] is not None:
         tempi[stato["msg"]] = tempi.get(stato["msg"], 0.0) + inizio + totale - stato["t"]

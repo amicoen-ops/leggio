@@ -2,3 +2,4 @@ pc/prove/canzoni/
 pc/prove/risultati/
 __pycache__/
 *.wav
+.superpowers/

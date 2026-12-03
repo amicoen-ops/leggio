@@ -51,18 +51,21 @@ class Nota:
 @dataclass
 class NotaQ:
     """Nota quantizzata. La battuta parte da 1 al primo tempo forte
-    (0 = anacrusi); pos e durata sono in unità di griglia."""
+    (0 = anacrusi); pos e durata sono in unità di griglia.
+    legata = True: la nota continua nella NotaQ successiva (legatura)."""
     midi: int | None  # None = pausa
     battuta: int
     pos: int
     durata: int
+    legata: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
 
     @classmethod
     def from_dict(cls, d: dict) -> "NotaQ":
-        return cls(d["midi"], d["battuta"], d["pos"], d["durata"])
+        return cls(d["midi"], d["battuta"], d["pos"], d["durata"],
+                   bool(d.get("legata", False)))
 
 
 @dataclass

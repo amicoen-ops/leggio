@@ -39,3 +39,10 @@ def test_notaq_pausa_e_dict():
 
 def test_versione_predefinita():
     assert esempio_song().versione == 1
+
+
+def test_notaq_legata_predefinita_e_retrocompatibile():
+    assert NotaQ(69, 1, 0, 2).legata is False
+    n = NotaQ(69, 1, 6, 2, legata=True)
+    assert NotaQ.from_dict(n.to_dict()) == n
+    assert NotaQ.from_dict({"midi": 69, "battuta": 1, "pos": 0, "durata": 2}).legata is False

@@ -99,3 +99,8 @@ def test_ip_lan_ripiego(monkeypatch):
 
     monkeypatch.setattr(socket, "socket", Rotto)
     assert cli._ip_lan() == "127.0.0.1"
+
+
+def test_dettaglio_usa_il_nome_della_cartella_come_id(client, tmp_path):
+    (tmp_path / "zeta").rename(tmp_path / "zeta-copia")
+    assert client.get("/api/canzoni/zeta-copia").json()["id"] == "zeta-copia"

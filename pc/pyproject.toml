@@ -42,4 +42,7 @@ include = ["leggio*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["modelli: test che scaricano/usano modelli"]
+markers = [
+    "modelli: test che scaricano/usano modelli",
+    "e2e: prova nel browser (Chromium + Playwright), solo con -m e2e",
+]

@@ -45,6 +45,7 @@ def crea_app(cartella: Path | None = None, elabora=pipeline.elabora) -> FastAPI:
         if percorso is None:
             return _non_trovata()
         dati = libreria.carica(id, cartella_attuale()).to_dict()
+        dati["id"] = id  # l'identità è il nome della cartella (song.json può avere un altro id)
         mixer = percorso / "mixer.json"
         try:
             dati["mixer"] = json.loads(mixer.read_text(encoding="utf-8")) if mixer.is_file() else {}

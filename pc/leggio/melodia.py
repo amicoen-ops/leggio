@@ -24,6 +24,7 @@ SALTO_NOTA = 0.7            # semitoni: sotto questo scarto resta la stessa nota
 DURATA_SALTO = 0.06         # s: per quanto deve durare lo scarto
 NOTA_MINIMA = 0.09          # s: note più brevi scartate
 BUCO_MASSIMO = 0.12         # s: buchi non sonori più brevi ricuciti
+PASSAGGIO_MASSIMO = 0.20    # s: note di passaggio di una scivolata più brevi di così unite
 
 _PESI_RMVPE = Path(__file__).resolve().parent.parent / "modelli" / "rmvpe.pt"
 _modelli: dict[str, object] = {}
@@ -140,12 +141,28 @@ def _dividi_tratto(m: np.ndarray, a: int, b: int, n_salto: int) -> list[int]:
     return inizi
 
 
+def _togli_note_di_passaggio(segmenti: list[list[int]], max_frame: int) -> list[list[int]]:
+    """Una nota breve (< max_frame) attaccata alle due vicine, con altezza
+    strettamente fra le loro, è una scivolata: si unisce alla nota seguente."""
+    i = 1
+    while i < len(segmenti) - 1:
+        p, c, n = segmenti[i - 1], segmenti[i], segmenti[i + 1]
+        if (c[2] - c[1] < max_frame and p[2] == c[1] and c[2] == n[1]
+                and min(p[0], n[0]) < c[0] < max(p[0], n[0])):
+            n[1] = c[1]
+            del segmenti[i]
+        else:
+            i += 1
+    return segmenti
+
+
 def segmenta(t, f0, conf, soglia_conf: float = 0.5) -> list[Nota]:
     """Dalla curva di altezza alle note. Pura.
 
     Pulizia delle ottave, buchi < 120 ms ricuciti, cambio di nota quando la
     mediana mobile (90 ms) si sposta di ≥ 0,7 semitoni per ≥ 60 ms (vibrato e
-    portamenti più stretti restano una nota), note < 90 ms scartate. L'altezza
+    portamenti più stretti restano una nota), note di passaggio < 200 ms
+    delle scivolate unite alla nota seguente, note < 90 ms scartate. L'altezza
     è la mediana in semitoni della nota."""
     t = np.asarray(t, dtype=float)
     f0 = np.asarray(f0, dtype=float)
@@ -171,6 +188,7 @@ def segmenta(t, f0, conf, soglia_conf: float = 0.5) -> list[Nota]:
             else:
                 segmenti.append([midi, x, y])
 
+    segmenti = _togli_note_di_passaggio(segmenti, int(round(PASSAGGIO_MASSIMO / passo)))
     n_minimo = NOTA_MINIMA / passo - 1e-6
     return [Nota(midi, float(t[x]), float(t[y - 1] + passo))
             for midi, x, y in segmenti if y - x >= n_minimo]
@@ -222,14 +240,15 @@ def quantizza(note: list[Nota], ritmo: Ritmo, griglia: int = 8) -> list[NotaQ]:
 
     `battuta` conta da 1 dal primo tempo forte (0 = levare), `pos` da 0, in
     unità di griglia (`griglia` = unità per battuta in 4/4). Le posizioni si
-    calcolano interpolando fra i battiti rilevati. Durata minima 1 unità; pause
-    < 1 unità assorbite dalla nota precedente; con griglia ≤ 8 una nota di 1
+    calcolano interpolando fra i battiti rilevati. Durata minima 1 unità;
+    lettura legata: pause < 1 battito assorbite dalla nota precedente (in
+    tempo continuo, prima dell'arrotondamento); con griglia ≤ 8 una nota di 1
     unità fra due note uguali si fonde con loro. Le note a cavallo della
     stanghetta si dividono (legata=True sulla prima parte). Le pause riempiono
     i vuoti: ogni battuta ≥ 1 somma esattamente unita_per_beat × metro; il
     levare dura i battiti interi prima del primo tempo forte (pausa iniziale
-    se serve). Se si canta più di una battuta prima del primo tempo forte
-    rilevato, le battute mancanti si estrapolano all'indietro."""
+    se serve, al massimo una battuta). Se si canta più di una battuta prima del
+    primo tempo forte: ValueError (usare prima ritmo.estendi_indietro)."""
     if not note:
         return []
     u = unita_per_beat(griglia, ritmo.metro)
@@ -240,9 +259,9 @@ def quantizza(note: list[Nota], ritmo: Ritmo, griglia: int = 8) -> list[NotaQ]:
     xi = (_in_beat([n.inizio for n in note], ritmo.beats, ritmo.bpm) - k0) * u
     xf = (_in_beat([n.fine for n in note], ritmo.beats, ritmo.bpm) - k0) * u
 
-    # pause < 1 unità: la nota precedente si allunga fino alla successiva
+    # lettura legata: pause < 1 battito, la nota precedente si allunga fino alla successiva
     for i in range(len(note) - 1):
-        if xi[i + 1] - xf[i] < 1:
+        if xi[i + 1] - xf[i] < u:
             xf[i] = max(xf[i], xi[i + 1])
 
     eventi: list[list] = []  # [midi, inizio, fine) in unità dal primo tempo forte
@@ -259,9 +278,10 @@ def quantizza(note: list[Nota], ritmo: Ritmo, griglia: int = 8) -> list[NotaQ]:
     origine, levare = 0, 0
     if eventi[0][1] < 0:
         levare = math.ceil(-eventi[0][1] / u) * u
-        battute_in_piu = (levare - 1) // lung
-        origine = -battute_in_piu * lung
-        levare -= battute_in_piu * lung
+        if levare > lung:
+            raise ValueError(
+                "Si canta più di una battuta prima del primo tempo forte: estendere "
+                "prima il ritmo con ritmo.estendi_indietro(ritmo, inizio_prima_nota)")
     inizio = origine - levare
 
     # linea continua di note e pause, fino alla fine dell'ultima battuta

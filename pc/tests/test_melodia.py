@@ -87,6 +87,31 @@ def test_niente_voce_niente_note():
     assert segmenta(*_da_semitoni(_silenzio(1.0))) == []
 
 
+def _scivolata(ms):
+    return _tenuta(60, 0.5) + list(np.linspace(60, 64, ms // 10)) + _tenuta(64, 0.5)
+
+
+@pytest.mark.parametrize("ms", [150, 300])
+def test_scivolata_lenta_niente_nota_di_passaggio(ms):
+    assert [n.midi for n in segmenta(*_da_semitoni(_scivolata(ms)))] == [60, 64]
+
+
+def test_scivolata_lenta_la_nota_dopo_parte_dalla_scivolata():
+    note = segmenta(*_da_semitoni(_scivolata(300)))
+    assert note[0].fine == pytest.approx(note[1].inizio)
+
+
+def test_scala_vera_di_tre_note_resta():
+    s = _tenuta(60, 0.25) + _tenuta(62, 0.25) + _tenuta(64, 0.25)
+    assert [n.midi for n in segmenta(*_da_semitoni(s))] == [60, 62, 64]
+
+
+def test_nota_breve_non_intermedia_resta():
+    # 150 ms di Re fra due Mi: non è un passaggio fra le due, resta
+    s = _tenuta(64, 0.4) + _tenuta(62, 0.15) + _tenuta(64, 0.4)
+    assert [n.midi for n in segmenta(*_da_semitoni(s))] == [64, 62, 64]
+
+
 # --- correzione di ottava ---------------------------------------------------
 
 def test_ottava_spuria_corretta():
@@ -210,6 +235,17 @@ def test_levare_prima_del_primo_beat_estrapolato():
     assert [(n.midi, n.battuta, n.pos, n.durata) for n in q if n.battuta == 0] == [(67, 0, 0, 2)]
 
 
+def test_levare_di_una_battuta_intera_resta_battuta_0():
+    q = quantizza([Nota(67, 0.0, 0.5), Nota(69, 1.0, 1.5)], _ritmo(inizio=2.0), 8)
+    assert [n.battuta for n in q if n.midi == 67] == [0]
+    assert sum(n.durata for n in q if n.battuta == 0) == 8
+
+
+def test_canto_oltre_una_battuta_prima_del_downbeat_errore():
+    with pytest.raises(ValueError, match="estendi_indietro"):
+        quantizza([Nota(67, 0.0, 0.5), Nota(69, 3.0, 3.5)], _ritmo(inizio=3.0), 8)
+
+
 def test_estrapola_dopo_l_ultimo_beat():
     ritmo = _ritmo(n=8)  # beat da 1,0 a 4,5
     q = quantizza([Nota(69, 5.0, 5.5)], ritmo, 8)  # beat 8 estrapolato
@@ -228,9 +264,23 @@ def test_pausa_breve_assorbita_dalla_nota_precedente():
     assert [(n.midi, n.pos, n.durata) for n in q[:2]] == [(69, 0, 2), (71, 2, 2)]
 
 
-def test_pausa_di_una_unita_resta():
-    q = quantizza([Nota(69, 1.0, 1.5), Nota(71, 1.75, 2.0)], _ritmo(), 8)
-    assert [(n.midi, n.pos, n.durata) for n in q[:3]] == [(69, 0, 2), (None, 2, 1), (71, 3, 1)]
+def test_lettura_legata_pausa_sotto_il_beat_assorbita():
+    # beat = 0,5 s: pausa di 0,4 beat (0,2 s) e di mezzo beat (1 unità) spariscono
+    q = quantizza([Nota(69, 1.0, 1.3), Nota(71, 1.5, 1.75), Nota(72, 2.0, 2.5)], _ritmo(), 8)
+    assert [(n.midi, n.pos, n.durata) for n in q[:3]] == [(69, 0, 2), (71, 2, 2), (72, 4, 2)]
+
+
+def test_lettura_legata_pausa_di_un_beat_o_piu_resta():
+    # pausa di 1,2 beat (0,6 s) resta; pausa di esattamente 1 beat resta
+    q = quantizza([Nota(69, 1.0, 1.5), Nota(71, 2.1, 2.5), Nota(72, 3.0, 3.5)], _ritmo(), 8)
+    assert [(n.midi, n.pos, n.durata) for n in q[:5]] == [
+        (69, 0, 2), (None, 2, 2), (71, 4, 2), (None, 6, 2), (72, 0, 2)]
+
+
+def test_lettura_legata_con_griglia_16():
+    # pausa di 0,4 beat = 1,6 sedicesimi: assorbita anche se più lunga di 1 unità
+    q = quantizza([Nota(69, 1.0, 1.3), Nota(71, 1.5, 2.0)], _ritmo(), 16)
+    assert [(n.midi, n.pos, n.durata) for n in q[:2]] == [(69, 0, 4), (71, 4, 4)]
 
 
 def test_nota_di_una_unita_fra_due_uguali_unita():

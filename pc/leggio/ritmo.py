@@ -50,6 +50,32 @@ def dimezza_se_veloce(ritmo: Ritmo, soglia: float = SOGLIA_BPM) -> Ritmo:
     return replace(ritmo, bpm=ritmo.bpm / 2, beats=nuovi, downbeats=downbeats, metro=metro)
 
 
+def estendi_indietro(ritmo: Ritmo, t_inizio: float) -> Ritmo:
+    """Estrapola battiti e tempi forti all'indietro (col primo intervallo fra
+    battiti e il metro) finché il primo tempo forte cade a t_inizio o prima.
+
+    Pura; se il primo tempo forte è già ≤ t_inizio restituisce il ritmo com'è.
+    I battiti rilevati prima del primo tempo forte vengono riusati."""
+    if not ritmo.beats or not ritmo.downbeats or ritmo.downbeats[0] <= t_inizio:
+        return ritmo
+    b = list(ritmo.beats)
+    passo = b[1] - b[0] if len(b) > 1 else 60.0 / ritmo.bpm
+    metro = max(1, ritmo.metro)
+    k0 = int(np.argmin(np.abs(np.asarray(b) - ritmo.downbeats[0])))  # indice del 1° forte
+
+    def tempo(i: int) -> float:  # tempo del battito di indice i (negativo = estrapolato)
+        return b[i] if i >= 0 else b[0] + i * passo
+
+    nuovi_forti = []
+    k = k0
+    while tempo(k) > t_inizio:
+        k -= metro
+        nuovi_forti.insert(0, tempo(k))
+    nuovi_beats = [tempo(i) for i in range(min(k, 0), 0)]
+    return replace(ritmo, beats=nuovi_beats + b,
+                   downbeats=nuovi_forti + list(ritmo.downbeats))
+
+
 def analizza_ritmo(base_wav: Path) -> Ritmo:
     """Trova battiti e tempi forti con madmom, poi corregge il tempo doppio."""
     from .compat import battiti_madmom

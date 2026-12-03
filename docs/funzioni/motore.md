@@ -24,14 +24,16 @@ Il testo si ricava dalla voce (Whisper). Se hai già il testo, passalo con `--te
 Dalla cartella `pc/`, con l'ambiente virtuale attivo:
 
 ```
-python -m leggio elabora canzone.mp3 --out risultati/canzone
-python -m leggio elabora canzone.mp3 --out risultati/canzone --veloce --lingua it --testo testo.txt --griglia 16
+python -m leggio elabora canzone.mp3 --out prove/risultati/canzone
+python -m leggio elabora canzone.mp3 --out prove/risultati/canzone --veloce --lingua it --testo testo.txt --griglia 16
 ```
 
 - `--veloce`: separazione più rapida e meno precisa (circa 3-4 minuti a canzone invece di 14-17 su CPU).
 - `--lingua it`: forza la lingua del testo (predefinita: riconoscimento automatico).
 - `--testo file.txt`: testo da allineare, una riga per verso.
 - `--griglia 16`: sedicesimi invece di ottavi (unità per battuta in 4/4; predefinita 8).
+
+I risultati vanno in `pc/prove/risultati/` (ignorata da git): contengono i testi delle canzoni e non vanno mai committati.
 
 Mostra l'avanzamento passo per passo e alla fine il riepilogo: durata, tonalità, BPM, numero di accordi, righe e note, tempo impiegato per ogni passo. Se il file non è leggibile stampa il motivo ed esce con codice 2.
 

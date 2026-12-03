@@ -27,10 +27,11 @@ def _nessun_avanzamento(messaggio: str, frazione: float) -> None:
     pass
 
 
-def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni = Opzioni(),
+def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
             progresso: Callable[[str, float], None] = _nessun_avanzamento) -> Song:
     """Elabora la canzone e scrive nella cartella originale.<ext>, base.mp3, voce.mp3,
     song.json e melodia.musicxml (in tonalità reale). Ritorna la Song."""
+    opzioni = opzioni or Opzioni()
     sorgente, cartella = Path(sorgente), Path(cartella)
     pesi = [p for _, p in PASSI]
     inizi = [sum(pesi[:i]) for i in range(len(pesi))]

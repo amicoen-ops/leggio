@@ -38,9 +38,12 @@ def finti(monkeypatch):
 
     ritmo = Ritmo(120.0, [2.0 + 0.5 * i for i in range(20)], [2.0 + 2.0 * i for i in range(5)], 4)
 
+    esteso = Ritmo(120.0, [0.0] + ritmo.beats, [0.0] + ritmo.downbeats, 4)
+    chiamate["esteso"] = esteso
+
     def estendi(r, t):
         chiamate["estendi"].append(t)
-        return r
+        return esteso
 
     parole = [Parola("ciao", 3.0, 3.4), Parola("mondo", 3.5, 4.0), Parola("bello", 5.0, 5.5)]
     monkeypatch.setattr(pipeline.separazione, "separa", separa)
@@ -48,7 +51,18 @@ def finti(monkeypatch):
     monkeypatch.setattr(pipeline.ritmo, "estendi_indietro", estendi)
     monkeypatch.setattr(pipeline.accordi, "riconosci_accordi",
                         lambda w: [Accordo(2.0, 6.0, "C"), Accordo(6.0, 10.0, "G")])
-    monkeypatch.setattr(pipeline.accordi, "pulisci_accordi", lambda g, r: g)
+    def pulisci(g, r):
+        chiamate["pulisci"] = r
+        return g
+
+    monkeypatch.setattr(pipeline.accordi, "pulisci_accordi", pulisci)
+    orig_componi = pipeline.aggancio.componi_righe
+
+    def componi(righe, acc, r):
+        chiamate["componi"] = r
+        return orig_componi(righe, acc, r)
+
+    monkeypatch.setattr(pipeline.aggancio, "componi_righe", componi)
 
     def trascrivi(voce, lingua=None, modello="x"):
         chiamate["trascrivi"] = (lingua, modello)
@@ -80,6 +94,9 @@ def test_cartella_completa(tmp_path, mix, finti):
 def test_estendi_una_sola_volta_col_primo_inizio(tmp_path, mix, finti):
     elabora(mix, tmp_path / "c")
     assert finti["estendi"] == [2.5]  # nota 2.5 < parola 3.0
+    song = carica_json(tmp_path / "c" / "song.json")
+    assert finti["pulisci"] is finti["esteso"] and finti["componi"] is finti["esteso"]
+    assert song.ritmo == finti["esteso"]
 
 
 def test_qualita_e_lingua_passate(tmp_path, mix, finti):
@@ -121,3 +138,10 @@ def test_cli_file_corrotto_codice_2(tmp_path):
                         "--out", str(tmp_path / "o")], capture_output=True, text=True)
     assert r.returncode == 2
     assert "File audio non leggibile" in r.stdout + r.stderr
+
+
+def test_cli_testo_mancante_codice_2(tmp_path, mix):
+    r = subprocess.run([sys.executable, "-m", "leggio", "elabora", str(mix), "--out",
+                        str(tmp_path / "o"), "--testo", str(tmp_path / "nonce.txt")],
+                       capture_output=True, text=True)
+    assert r.returncode == 2 and "Traceback" not in r.stderr and "testo" in r.stderr

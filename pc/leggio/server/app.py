@@ -1,11 +1,16 @@
 """Server web di Leggio: libreria, file audio e pagina per il tablet."""
+import dataclasses
 import json
 from pathlib import Path
 
-from fastapi import FastAPI, Response
+import tempfile
+
+from fastapi import FastAPI, File, Form, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .. import pipeline
+from . import coda as modulo_coda
 from . import libreria
 
 WWW = Path(__file__).resolve().parents[3] / "www"
@@ -15,8 +20,10 @@ def _non_trovata() -> JSONResponse:
     return JSONResponse({"errore": "Canzone non trovata"}, status_code=404)
 
 
-def crea_app(cartella: Path | None = None) -> FastAPI:
+def crea_app(cartella: Path | None = None, elabora=pipeline.elabora) -> FastAPI:
     app = FastAPI(title="Leggio")
+    base = cartella if cartella is not None else libreria.cartella_canzoni()
+    coda = modulo_coda.Coda(base, elabora)
 
     def cartella_attuale() -> Path:
         return cartella if cartella is not None else libreria.cartella_canzoni()
@@ -59,6 +66,44 @@ def crea_app(cartella: Path | None = None) -> FastAPI:
         if nome not in {f.name for f in percorso.iterdir() if f.is_file()}:
             return JSONResponse({"errore": "File non trovato"}, status_code=404)
         return FileResponse(percorso / nome)
+
+    @app.post("/api/canzoni", status_code=202)
+    async def carica(file: UploadFile = File(...), togli_sax: bool = Form(False),
+                     veloce: bool = Form(False), testo: str = Form(""),
+                     senza_internet: bool = Form(False)):
+        opzioni = pipeline.Opzioni(
+            qualita="veloce" if veloce else "alta", testo_incollato=testo.strip() or None,
+            testo_online=not senza_internet, togli_sax=togli_sax)
+        totale = 0
+        with tempfile.NamedTemporaryFile(dir=base, prefix=".carica-", delete=False) as tmp:
+            temporaneo = Path(tmp.name)
+            try:
+                while blocco := await file.read(1024 * 1024):
+                    totale += len(blocco)
+                    if totale > modulo_coda.LIMITE_BYTE:
+                        raise OverflowError
+                    tmp.write(blocco)
+            except OverflowError:
+                tmp.close()
+                temporaneo.unlink(missing_ok=True)
+                return JSONResponse({"errore": "File troppo grande"}, status_code=413)
+            except BaseException:
+                temporaneo.unlink(missing_ok=True)
+                raise
+        return dataclasses.asdict(coda.aggiungi(temporaneo, file.filename or "canzone", opzioni))
+
+    @app.get("/api/lavori")
+    def lavori():
+        return [dataclasses.asdict(l) for l in coda.lavori()]
+
+    @app.delete("/api/lavori/{id}")
+    def elimina_lavoro(id: str):
+        esito = coda.elimina(id)
+        if esito == "non_trovato":
+            return JSONResponse({"errore": "Lavoro non trovato"}, status_code=404)
+        if esito == "non_errore":
+            return JSONResponse({"errore": "Si possono togliere solo i lavori con errore"}, status_code=409)
+        return Response(status_code=204)
 
     app.mount("/", StaticFiles(directory=WWW, html=True), name="www")
     return app

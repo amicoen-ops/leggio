@@ -4,7 +4,9 @@ import pytest
 
 from leggio.melodia import battute, quantizza, tempo_in_unita
 from leggio.modello import Accordo, Nota, Parola, Ritmo, Song
-from leggio.spartito import musicxml, ottava_per_sax
+from fractions import Fraction as F
+
+from leggio.spartito import _altezza, _spezza, musicxml, ottava_per_sax
 
 
 def _ritmo(metro=4, n=16, bpm=120.0):
@@ -180,6 +182,8 @@ def test_anacrusi():
     s = _parse(musicxml(_song(note, ritmo=r), "concert"))
     misure = _misure_complete(s, anacrusi=True)
     assert misure[0].number == 0
+    xml = musicxml(_song(note, ritmo=r), "concert")
+    assert 'implicit="yes"' in xml and 'implicit="no" number="0"' not in xml
     assert misure[0].duration.quarterLength == 1.0
 
 
@@ -199,3 +203,36 @@ def test_tempo_in_unita():
     assert tempo_in_unita(-0.25, r, 8) == -1
     r3 = _ritmo(6)
     assert tempo_in_unita(0.5, r3, 8) == 1     # 6/8: un'unità per battito
+
+
+def test_spezza_secondo_il_metro():
+    assert _spezza(F(3, 2), F(1), 4) == [F(1, 2), F(1, 2)]            # croma + croma alla metà battuta
+    assert _spezza(F(2), F(3, 2), 4) == [F(3, 2)]                     # puntata sul terzo battito
+    assert _spezza(F(3, 2), F(2), 4) == [F(1, 2), F(3, 2)]
+    assert _spezza(F(1), F(3, 2), 4) == [F(1), F(1, 2)]
+    assert _spezza(F(0), F(4), 4) == [F(4)]
+    assert _spezza(F(0), F(3), 4) == [F(3)]
+    assert _spezza(F(1), F(1), 6) == [F(1, 2), F(1, 2)]               # 6/8: non oltre 1,5
+    assert _spezza(F(0), F(3, 2), 6) == [F(3, 2)]
+    assert _spezza(F(0), F(3), 6) == [F(3)]
+    assert _spezza(F(1), F(2), 3) == [F(2)]                           # 3/4: solo la stanghetta
+    assert _spezza(F(0), F(5, 2), 4) == [F(2), F(1, 2)]
+
+
+def test_accordo_cambia_durante_nota_tenuta():
+    # Do minima dal primo tempo forte (1 s = 2 battiti); accordi C a 0, F al terzo battito, G alla battuta dopo
+    song = _song([Nota(60, 0.0, 1.0), Nota(62, 2.0, 3.0)],
+                 accordi=[Accordo(0.0, 1.0, "C"), Accordo(1.0, 2.0, "F"), Accordo(2.0, 3.0, "G")])
+    s = _parse(musicxml(song, "concert"))
+    armonie = list(s.recurse().getElementsByClass("ChordSymbol"))
+    assert [h.figure for h in armonie] == ["C", "F", "G"]
+    assert [(h.activeSite.number, h.offset) for h in armonie] == [(1, 0.0), (1, 2.0), (2, 0.0)]
+
+
+def test_ortografia_sensibile_in_minore_e_do_bemolle():
+    assert _altezza(72, "C#m").name == "B#" and _altezza(72, "C#m").midi == 72
+    assert _altezza(65, "F#m").name == "E#" and _altezza(65, "F#m").midi == 65
+    assert _altezza(71, "Gb").name == "C-" and _altezza(71, "Gb").midi == 71
+    assert _altezza(71, "Ebm").name == "C-"
+    assert _altezza(68, "Am").name == "G#"
+    assert _altezza(70, "F").name == "B-"

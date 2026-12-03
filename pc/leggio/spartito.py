@@ -10,9 +10,9 @@ from fractions import Fraction
 import music21
 from music21 import harmony, key, metadata, meter, note, stream, tempo, tie
 
-from .armonia import (STRUMENTI, _BEMOLLI, _DIESIS, _usa_bemolli,
+from .armonia import (STRUMENTI, _BEMOLLI, _DIESIS, _analizza_tonalita, _usa_bemolli,
                       tonalita_scritta, trasporta)
-from .melodia import battute, quantizza, tempo_in_unita, unita_per_beat
+from .melodia import _arrotonda, battute, quantizza, tempo_in_unita, unita_per_beat
 from .modello import NotaQ, Song
 
 REGISTRO_SAX = (58, 89)     # estensione comoda scritta per i sax
@@ -45,10 +45,36 @@ def _nome_m21(nome: str) -> str:
     return nome.replace("b", "-")
 
 
-def _altezza(midi: int, bemolli: bool) -> music21.pitch.Pitch:
-    """Altezza con la grafia della tonalità (bemolli o diesis)."""
-    nome = (_BEMOLLI if bemolli else _DIESIS)[midi % 12]
-    return music21.pitch.Pitch(_nome_m21(nome) + str(midi // 12 - 1))
+_LETTERE = "CDEFGAB"
+_NATURALI = [0, 2, 4, 5, 7, 9, 11]
+
+
+def _altezza(midi: int, tonalita: str) -> music21.pitch.Pitch:
+    """Altezza con la grafia della tonalità scritta.
+
+    Bemolli o diesis secondo la tonalità; in minore la sensibile alzata si scrive
+    come settimo grado diesis (B# in Do# minore, non Do); nelle tonalità a sei
+    bemolli il Si si scrive Do bemolle."""
+    pc_tonica, minore, _ = _analizza_tonalita(tonalita)
+    bemolli = _usa_bemolli(tonalita)
+    pc = midi % 12
+    lettera = None
+    if minore and pc == (pc_tonica - 1) % 12:
+        lettera = (_lettera_tonica(tonalita) - 1) % 7
+    elif bemolli and pc == 11 and (pc_tonica + (3 if minore else 0)) % 12 == 6:
+        lettera = 0                                  # Do bemolle
+    if lettera is None:
+        nome = (_BEMOLLI if bemolli else _DIESIS)[pc]
+        lettera, alter = _LETTERE.index(nome[0]), nome[1:].replace("b", "-")
+    else:
+        d = (pc - _NATURALI[lettera] + 6) % 12 - 6
+        alter = "#" * d if d > 0 else "-" * -d
+    naturale = midi - ((pc - _NATURALI[lettera] + 6) % 12 - 6)
+    return music21.pitch.Pitch(f"{_LETTERE[lettera]}{alter}{naturale // 12 - 1}")
+
+
+def _lettera_tonica(tonalita: str) -> int:
+    return _LETTERE.index(tonalita[0])
 
 
 def _tonalita_m21(tonalita: str) -> key.Key:
@@ -71,16 +97,36 @@ def _segno_accordo(simbolo: str) -> harmony.ChordSymbol:
     return h
 
 
-def _spezza(inizio: Fraction, durata: Fraction) -> list[Fraction]:
-    """Divide una durata (in quarti) in note scrivibili, allineate alla posizione."""
+def _spezza(inizio: Fraction, durata: Fraction, metro: int) -> list[Fraction]:
+    """Divide una durata (quarti, da `inizio` nella battuta) in note scrivibili.
+
+    Mai oltre la stanghetta; in 4/4 non oltre la metà battuta (quarti 2) e in 6/8
+    non oltre il secondo battito puntato (1,5), salvo partendo da 0. Le note
+    puntate solo se partono su un battito. Altrimenti il valore semplice più
+    lungo che non attraversa il confine forte."""
+    barra = Fraction(3) if metro == 6 else Fraction(metro)
+    meta = {4: Fraction(2), 6: Fraction(3, 2)}.get(metro)
+    unita_punt = {Fraction(3): Fraction(1), Fraction(3, 2): Fraction(3, 2) if metro == 6 else Fraction(1),
+                  Fraction(3, 4): Fraction(1, 2)}
     pezzi = []
     while durata > 0:
+        if inizio == 0 or meta is None or inizio >= meta:
+            limite = barra
+        else:
+            limite = meta
+        massimo = min(durata, limite - inizio)
         for d in _DURATE:
-            if d <= durata and inizio % d == 0:
-                pezzi.append(d)
-                inizio += d
-                durata -= d
-                break
+            if d > massimo:
+                continue
+            if d in unita_punt:
+                if inizio % unita_punt[d] != 0:
+                    continue
+            elif inizio % (min(d, Fraction(1, 2)) if d >= 1 else d) != 0:
+                continue
+            pezzi.append(d)
+            inizio += d
+            durata -= d
+            break
         else:
             raise ValueError(f"Durata non scrivibile: {durata} quarti a {inizio}")
     return pezzi
@@ -139,7 +185,7 @@ def musicxml(song: Song, strumento: str, griglia: int | None = None) -> str:
             sillabe.setdefault(i, []).append(p.testo)
 
     parte = stream.Part()
-    punti: list[tuple[int, stream.Measure, Fraction]] = []   # (unità, misura, offset)
+    misure: list[tuple[int, int, stream.Measure]] = []       # (unità iniziale, lunghezza, misura)
     pezzi_nota: list[tuple[note.Note, bool]] = []            # (nota, legata alla successiva)
     indice = 0
     for gruppo in battute(note_q):
@@ -154,24 +200,24 @@ def musicxml(song: Song, strumento: str, griglia: int | None = None) -> str:
                 referent=music21.duration.Duration(float(quarti_beat))))
         if numero == 0:
             m.paddingLeft = float(bar_ql - ql_levare)
+            m.showNumber = stream.enums.ShowNumber.NEVER     # implicit="yes"
         offset = Fraction(0)
         for n in gruppo:
             nel_battito = Fraction(n.pos) * ql_unita + (bar_ql - ql_levare if numero == 0 else 0)
-            inizio_nota = offset
-            pezzi = _spezza(nel_battito, ql_unita * n.durata)
+            pezzi = _spezza(nel_battito, ql_unita * n.durata, metro)
             for j, d in enumerate(pezzi):
                 if n.midi is None:
                     el = note.Rest(quarterLength=float(d))
                 else:
                     el = note.Note(quarterLength=float(d))
-                    el.pitch = _altezza(n.midi + delta, bemolli)
+                    el.pitch = _altezza(n.midi + delta, dest)
                     if j == 0 and indice in sillabe:
                         el.addLyric(" ".join(sillabe[indice]), applyRaw=True)   # testo tale e quale
                     pezzi_nota.append((el, j < len(pezzi) - 1 or n.legata))
                 m.insert(float(offset), el)
-                punti.append((assoluta(n) + int((offset - inizio_nota) / ql_unita), m, offset))
                 offset += d
             indice += 1
+        misure.append((assoluta(gruppo[0]), levare if numero == 0 else lung, m))
         parte.append(m)
 
     # legature: inizio / continuazione / fine fra pezzi consecutivi
@@ -181,23 +227,24 @@ def musicxml(song: Song, strumento: str, griglia: int | None = None) -> str:
             el.tie = tie.Tie("continue" if verso_dopo and da_prima else
                              "start" if verso_dopo else "stop")
 
-    # accordi: ognuno sul pezzo (nota o pausa) più vicino al suo tempo
-    if punti:
-        fine_unita = assoluta(note_q[-1]) + note_q[-1].durata
+    # accordi: ognuno sull'unità di griglia più vicina al suo tempo, nella sua misura
+    # (anche a metà di una nota tenuta); sulla stessa unità vince l'ultimo
+    if misure:
+        primo = misure[0][0]
+        fine_unita = misure[-1][0] + misure[-1][1]
         precedente = None
         scelti: dict[int, str] = {}
         for a in song.accordi:
             if a.simbolo == "N" or a.simbolo == precedente:
                 continue
             precedente = a.simbolo
-            x = tempo_in_unita(a.inizio, song.ritmo, griglia)
-            if not (punti[0][0] - u <= x <= fine_unita + u):
+            x = _arrotonda(tempo_in_unita(a.inizio, song.ritmo, griglia))
+            if not (primo - u <= x <= fine_unita + u):
                 continue
-            k = min(range(len(punti)), key=lambda k: (abs(punti[k][0] - x), k))
-            scelti[k] = trasporta(a.simbolo, semitoni, dest)
-        for k, simbolo in scelti.items():
-            _, m, off = punti[k]
-            m.insert(float(off), _segno_accordo(simbolo))
+            scelti[min(max(x, primo), fine_unita - 1)] = trasporta(a.simbolo, semitoni, dest)
+        for x, simbolo in scelti.items():
+            inizio_m, lungh, m = next(t for t in misure if t[0] <= x < t[0] + t[1])
+            m.insert(float((x - inizio_m) * ql_unita), _segno_accordo(simbolo))
 
     partitura = stream.Score()
     partitura.metadata = metadata.Metadata()

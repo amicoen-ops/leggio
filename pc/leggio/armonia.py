@@ -80,15 +80,34 @@ def tonalita_scritta(tonalita: str, semitoni: int) -> str:
     return nome + ("m" if minore else "")
 
 
+_LETTERE = "CDEFGAB"
+# Grado (semitoni dalla tonica) -> passi di lettera dalla tonica. Le note fuori
+# scala si scrivono per la funzione più comune: bII, bIII, bVI, bVII con il
+# bemolle, #IV con il diesis; in minore il III maggiore, il #VI e la sensibile
+# vengono da soli con il diesis (stessa tabella).
+_PASSI_PER_GRADO = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6]
+
+
+def _nome_nella_tonalita(pc: int, tonalita: str) -> str:
+    """Nome della nota secondo il suo grado nella tonalità (senza doppie alterazioni)."""
+    tonica, _, _ = _analizza_tonalita(tonalita)
+    lettera = _LETTERE[(_LETTERE.index(tonalita[0]) + _PASSI_PER_GRADO[(pc - tonica) % 12]) % 7]
+    diff = (pc - _NATURALI[lettera]) % 12
+    nome = lettera + {0: "", 1: "#", 11: "b"}.get(diff, "?")
+    if "?" in nome or nome in ("Cb", "Fb", "E#", "B#"):
+        # doppie alterazioni e nomi rari: si torna alla grafia della tonalità
+        return _nome(pc, _usa_bemolli(tonalita))
+    return nome
+
+
 def trasporta(simbolo: str, semitoni: int, tonalita_dest: str) -> str:
     """Trasporta un accordo, scrivendolo secondo la tonalità di destinazione."""
     radice, qualita, basso = analizza(simbolo)
     if qualita == "N":
         return "N"
-    bemolli = _usa_bemolli(tonalita_dest)
-    out = _nome(radice + semitoni, bemolli) + qualita
+    out = _nome_nella_tonalita(radice + semitoni, tonalita_dest) + qualita
     if basso is not None:
-        out += "/" + _nome(basso + semitoni, bemolli)
+        out += "/" + _nome_nella_tonalita(basso + semitoni, tonalita_dest)
     return out
 
 

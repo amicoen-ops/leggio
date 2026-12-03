@@ -59,3 +59,30 @@ def test_doremi_slash_e_N():
     assert in_doremi("G/B") == "Sol/Si"
     assert in_doremi("N") == "N"
     assert in_doremi("Dsus4") == "Resus4"
+
+
+def test_accordi_fuori_scala_scritti_per_grado():
+    # in Do: bVII, bIII, bVI e bII con i bemolli; #IV con il diesis
+    assert trasporta("A#", 0, "C") == "Bb"
+    assert trasporta("D#", 0, "C") == "Eb"
+    assert trasporta("G#", 0, "C") == "Ab"
+    assert trasporta("C#", 0, "C") == "Db"
+    assert trasporta("F#m7b5", 0, "C") == "F#m7b5"
+    assert trasporta("D/F#", 0, "C") == "D/F#"
+    # in Sol: bVII = F (naturale), bIII = Bb
+    assert trasporta("F", 0, "G") == "F"
+    assert trasporta("A#", 0, "G") == "Bb"
+    # in La minore: la sensibile e il III maggiore restano con il diesis
+    assert trasporta("G#dim", 0, "Am") == "G#dim"
+    assert trasporta("E/G#", 0, "Am") == "E/G#"
+    assert trasporta("C#", 0, "Am") == "C#"
+    assert trasporta("A#", 0, "Am") == "Bb"
+    # in Mi: niente doppie alterazioni strane, bVII = D
+    assert trasporta("D", 0, "E") == "D"
+    assert trasporta("C", 0, "E") == "C"
+
+
+def test_niente_nomi_rari():
+    assert trasporta("B", 0, "Eb") == "B"
+    assert trasporta("F", 0, "B") == "F"
+    assert trasporta("E", 0, "Gb") == "E"

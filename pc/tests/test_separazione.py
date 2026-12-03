@@ -157,3 +157,105 @@ def test_guadagno_globale_se_supera_il_fondo_scala(tmp_path, monkeypatch):
     # un solo guadagno: il rapporto voce/base resta 5 ovunque
     m = np.abs(b) > 0.05
     assert np.allclose(v[m] / b[m], 5.0, rtol=0.02)
+
+
+class _SeparatoreGenerico:
+    """Separatore finto con stem e fattore configurabili; `taglio` accorcia lo stem principale."""
+
+    def __init__(self, cartella, stem, fattore=1.0, taglio=0):
+        self.cartella, self.stem, self.fattore, self.taglio = cartella, stem, fattore, taglio
+
+    def separate(self, percorso):
+        x, sr = sf.read(percorso, dtype="float32")
+        nome = f"p_({self.stem})_m.wav"
+        sf.write(str(self.cartella / nome), (x * self.fattore)[: len(x) - self.taglio], sr, subtype="FLOAT")
+        return [nome]
+
+
+def _ingresso(tmp_path, secondi=10, sr=8000):
+    x = np.random.default_rng(2).uniform(-0.4, 0.4, (sr * secondi, 2)).astype(np.float32)
+    sf.write(str(tmp_path / "in.wav"), x, sr)
+    return x
+
+
+def test_separa_cori_somma_uguale_ingresso(tmp_path, monkeypatch):
+    import leggio.separazione as sez
+
+    monkeypatch.setattr(sez, "_crea_separatore", lambda l, c: _SeparatoreGenerico(c, "Vocals", 0.25))
+    x = _ingresso(tmp_path)
+    solista, cori = sez.separa_cori(tmp_path / "in.wav", tmp_path / "out")
+    assert solista.name == "voce_solista.wav" and cori.name == "cori.wav"
+    s, _ = sf.read(str(solista), dtype="float32")
+    c, _ = sf.read(str(cori), dtype="float32")
+    assert np.allclose(s + c, x, atol=1e-3)
+    # lo stem "(Vocals)" del karaoke e' la solista, il resto sono i cori
+    assert np.allclose(s, 0.25 * x, atol=1e-3)
+    assert np.allclose(c, 0.75 * x, atol=1e-3)
+
+
+def test_sottrazione_oltre_fondo_scala_somma_esatta(tmp_path, monkeypatch):
+    import leggio.separazione as sez
+
+    # il modello sbaglia fase: lo stem principale supera il fondo scala, il resto anche
+    monkeypatch.setattr(sez, "_crea_separatore", lambda l, c: _SeparatoreGenerico(c, "Vocals", -1.5))
+    sr = 8000
+    x = np.random.default_rng(3).uniform(-0.6, 0.6, (sr * 10, 2)).astype(np.float32)
+    sf.write(str(tmp_path / "in.wav"), x, sr)
+    solista, cori = sez.separa_cori(tmp_path / "in.wav", tmp_path / "out")
+    s, _ = sf.read(str(solista), dtype="float32")
+    c, _ = sf.read(str(cori), dtype="float32")
+    assert np.max(np.abs(c)) > 1.0
+    assert np.allclose(s + c, x, atol=1e-4)
+
+
+def test_togli_sax_sceglie_woodwinds_non_no_woodwinds(tmp_path, monkeypatch):
+    import leggio.separazione as sez
+
+    class Sax:
+        def __init__(self, cartella):
+            self.cartella = cartella
+
+        def separate(self, percorso):
+            x, sr = sf.read(percorso, dtype="float32")
+            sf.write(str(self.cartella / "x_(No Woodwinds)_m.wav"), x, sr, subtype="FLOAT")
+            sf.write(str(self.cartella / "x_(Woodwinds)_m.wav"), x * 0, sr, subtype="FLOAT")
+            return ["x_(No Woodwinds)_m.wav", "x_(Woodwinds)_m.wav"]
+
+    monkeypatch.setattr(sez, "_crea_separatore", lambda l, c: Sax(c))
+    x = _ingresso(tmp_path)
+    sax, senza = sez.togli_sax(tmp_path / "in.wav", tmp_path / "out")
+    s, _ = sf.read(str(sax), dtype="float32")
+    b, _ = sf.read(str(senza), dtype="float32")
+    assert np.max(np.abs(s)) < 1e-3
+    assert np.allclose(b, x, atol=1e-3)
+
+
+def test_stem_principale_mancante_errore_italiano(tmp_path, monkeypatch):
+    import leggio.separazione as sez
+
+    monkeypatch.setattr(sez, "_crea_separatore", lambda l, c: _SeparatoreGenerico(c, "Instrumental"))
+    _ingresso(tmp_path)
+    with pytest.raises(RuntimeError, match="Nessuna traccia") as e:
+        sez.togli_sax(tmp_path / "in.wav", tmp_path / "out")
+    assert "p_(Instrumental)_m.wav" in str(e.value)
+
+
+def test_pesi_richiesti_cori_sax():
+    import leggio.separazione as sez
+
+    assert [p.name for p in sez.pesi_richiesti("cori")] == [
+        "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt",
+        "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml"]
+    assert [p.name for p in sez.pesi_richiesti("sax")] == ["17_HP-Wind_Inst-UVR.pth"]
+    assert sez.STEM_PRINCIPALE["sax"] == "(woodwinds)"
+
+
+def test_lunghezze_diverse_allineate(tmp_path, monkeypatch):
+    import leggio.separazione as sez
+
+    monkeypatch.setattr(sez, "_crea_separatore",
+                        lambda l, c: _SeparatoreGenerico(c, "Vocals", 0.5, taglio=100))
+    x = _ingresso(tmp_path)
+    solista, cori = sez.separa_cori(tmp_path / "in.wav", tmp_path / "out")
+    for p in (solista, cori):
+        assert len(sf.read(str(p))[0]) == len(x)

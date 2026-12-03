@@ -106,6 +106,37 @@ class Riga:
 
 
 @dataclass
+class Traccia:
+    """Una traccia audio del mixer (file in cartella della canzone)."""
+    id: str
+    nome: str
+    file: str
+    volume: float
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "nome": self.nome, "file": self.file,
+                "volume": self.volume}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Traccia":
+        return cls(d["id"], d["nome"], d["file"], float(d.get("volume", 1.0)))
+
+
+def tracce_predefinite(cori: bool, sax: bool) -> list[Traccia]:
+    """Tracce iniziali del mixer, con i volumi predefiniti."""
+    tracce = [Traccia("base_senza_sax", "Base senza sax", "base_senza_sax.mp3", 1.0)
+              if sax else Traccia("base", "Base", "base.mp3", 1.0)]
+    if sax:
+        tracce.append(Traccia("sax", "Sax", "sax.mp3", 0.0))
+    if cori:
+        tracce.append(Traccia("voce_solista", "Voce solista", "voce_solista.mp3", 0.0))
+        tracce.append(Traccia("cori", "Cori", "cori.mp3", 0.3))
+    else:
+        tracce.append(Traccia("voce", "Voce", "voce.mp3", 0.0))
+    return tracce
+
+
+@dataclass
 class Song:
     versione: int
     id: str
@@ -120,6 +151,7 @@ class Song:
     note: list[Nota]
     griglia: int
     fonte_testo: str = "voce"  # "incollato" | "lrclib" | "voce" (trascritto da Whisper)
+    tracce: list[Traccia] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -136,6 +168,7 @@ class Song:
             "note": [n.to_dict() for n in self.note],
             "griglia": self.griglia,
             "fonte_testo": self.fonte_testo,
+            "tracce": [t.to_dict() for t in self.tracce],
         }
 
     @classmethod
@@ -150,6 +183,7 @@ class Song:
             [Nota.from_dict(n) for n in d["note"]],
             d["griglia"],
             d.get("fonte_testo", "voce"),
+            [Traccia.from_dict(t) for t in d.get("tracce", [])],
         )
 
 

@@ -352,3 +352,60 @@ Correzioni (descritte in `docs/funzioni/motore.md`): ancore = tratti di almeno 3
 - Testo sbagliato (LRC di Heart of Glass sulla voce di Venus): 0 righe verificate su 36, scartato → Whisper. Corretto.
 - Tempi misurati con la separazione di altre canzoni in corso sugli stessi 4 core: sono pessimisti. Il riallineamento riga per riga costa circa 2 s a riga; Venus (43 righe da cercare) è il caso peggiore.
 - Comando completo (`python -m leggio elabora da_zero_a_cento.mp3 --veloce`): 4:51, «Testo: LRCLIB (sincronizzato)», 373 parole, titolo e artista dai tag.
+
+## Mixer: cori, sax e melodia dalla voce solista (Task 4 del mixer, 2026-12-03)
+
+Container 4 CPU, 15 GB di RAM, senza GPU. Script di prova nello scratchpad (non nel repository); nessun audio o testo nel repository.
+
+### Melodia e testo: `voce` contro `voce_solista`
+
+Voce RoFormer "alta" gia' separata (`voce.mp3` dei risultati finali per Venus e Heart of Glass, decodificata in WAV), poi
+`separazione.separa_cori`; per Mr. Saxobeat `voce.mp3` e `voce_solista.mp3` della prova completa qui sotto. Su ciascuna voce:
+`melodia.altezza` + `melodia.segmenta` (note), salti d'ottava (note consecutive a piu' di 12 semitoni, con al piu' 1 s fra le due;
+fra parentesi senza limite di distanza), testo LRCLIB sincronizzato allineato con `testo_online.allinea_testo` (parole delle righe
+verificate, cioe' "ancora" o "riallineata"; 0 se il controllo scarta il testo). Livello delle tracce rispetto alla voce intera.
+
+| Canzone | Note voce | Note solista | Calo | Salti ottava voce | Salti ottava solista | Parole agganciate voce | Parole agganciate solista | Righe verificate voce / solista | Solista / cori (dB) |
+|---|---|---|---|---|---|---|---|---|---|
+| Venus | 245 | 70 | **-71%** | 0 (1) | 0 (2) | 181 / 236 | **0** (testo scartato) | 36 / 9 su 48 | -12,1 / -0,5 |
+| Heart of Glass | 349 | 292 | **-16%** | 0 (2) | 0 (0) | 224 / 243 | 160 / 243 | 33 / 21 su 36 | -1,7 / -5,7 |
+| Mr. Saxobeat | 658 | 563 | **-14%** | 0 (0) | 0 (0) | 295 / 340 | 295 / 340 | 32 / 31 su 37 | - |
+
+**Decisione (regola della spec §10): `MELODIA_DA_SOLISTA = False`.** Con la solista le note calano di oltre il 10% su 3 canzoni su 3
+(i salti d'ottava non cambiano). Anche il testo peggiora o resta uguale: su Venus il modello karaoke mette quasi tutta la voce
+principale nei cori (solista a -12 dB) e il testo LRCLIB viene scartato; su Heart of Glass le parole agganciate passano da 224 a 160.
+Parte delle note in meno potrebbe essere cori tolti a ragione, ma su Venus mancano proprio le frasi della cantante. I cori si separano
+comunque (servono al mixer); melodia e testo si leggono da `voce.wav`. L'ascolto dell'utente resta il giudizio finale.
+
+### Prova completa: `python -m leggio elabora mr_saxobeat.mp3 --out ... --togli-sax` (3:15)
+
+| Passo | Secondi | x (tempo / durata) |
+|---|---|---|
+| Preparo l'audio | 1 | 0,01 |
+| Separo la voce (Mel-Band RoFormer) | 723 | 3,7 |
+| Separo i cori (Mel-Band RoFormer karaoke) | 753 | 3,9 |
+| Tolgo il sax (17_HP-Wind_Inst-UVR) | 145 | 0,74 |
+| Cerco il tempo | 21 | 0,11 |
+| Riconosco gli accordi | 1 | 0,01 |
+| Trascrivo il testo (LRCLIB sincronizzato, allineato) | 100 | 0,51 |
+| Leggo la melodia | 30 | 0,15 |
+| Scrivo lo spartito | 1 | 0,01 |
+| **Totale** | **1776 (29:35)** | **9,1** |
+
+Questa prova e' stata fatta con `MELODIA_DA_SOLISTA` ancora vera (testo e melodia dalla solista: 61 righe, 565 note, BPM 128, Bm,
+74 accordi). Altre misure dei cori: Venus 777 s (3,6x), Heart of Glass 971 s (3,9x); sax sulla base di Mr. Saxobeat separata a parte:
+174 s (0,89x). Il tempo cresce in proporzione alla durata: per 4 minuti circa 36 minuti qui (33 senza sax).
+
+### Residuo delle somme
+
+Residuo = livello di (traccia principale + complementare - ingresso) rispetto all'ingresso.
+
+| Somma | WAV (uscita di `separazione`) | MP3 della cartella (192 kbps) |
+|---|---|---|
+| voce solista + cori contro voce | -90,2 dB (Venus), -83,4 dB (Heart of Glass) | -24,8 dB (Mr. Saxobeat) |
+| sax + base senza sax contro base | -97,6 dB (Mr. Saxobeat) | -31,8 dB (Mr. Saxobeat) |
+
+Sui WAV la somma ricostruisce l'ingresso (sotto -60 dB: resta solo l'arrotondamento a 16 bit). Sugli MP3 il residuo e' il rumore di
+codifica, non un errore di somma: una sola codifica e decodifica MP3 della voce di Mr. Saxobeat da' gia' -23,0 dB, senza ritardo
+fra le tracce (correlazione: 0 campioni). E' un errore di forma d'onda, in gran parte non udibile per come lavora l'MP3; va
+verificato all'ascolto con tutti i cursori al 100% (spec §9).

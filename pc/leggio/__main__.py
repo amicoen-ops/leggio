@@ -89,6 +89,33 @@ def _elabora(args) -> int:
     return 0
 
 
+def _ip_lan() -> str:
+    """Indirizzo del PC sulla rete di casa (nessun dato viene inviato); ripiego 127.0.0.1."""
+    import socket
+
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+
+
+def _server(args) -> int:
+    import qrcode
+    import uvicorn
+
+    from .server.app import crea_app
+
+    indirizzo = f"http://{_ip_lan()}:{args.porta}"
+    print(f"Apri sul tablet: {indirizzo}")
+    codice = qrcode.QRCode(border=1)
+    codice.add_data(indirizzo)
+    codice.print_ascii()
+    uvicorn.run(crea_app(), host="0.0.0.0", port=args.porta)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="leggio")
     sub = p.add_subparsers(dest="comando", required=True)
@@ -104,6 +131,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="separa anche il sax: tracce sax e base senza sax (più lento)")
     e.add_argument("--griglia", type=int, choices=[8, 16], default=8, help="unità per battuta in 4/4 (8 o 16)")
     e.set_defaults(funzione=_elabora)
+    v = sub.add_parser("server", help="avvia il server per il tablet")
+    v.add_argument("--porta", type=int, default=8000, help="porta di ascolto (predefinita 8000)")
+    v.set_defaults(funzione=_server)
     args = p.parse_args(argv)
     return args.funzione(args)
 

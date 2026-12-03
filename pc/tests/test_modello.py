@@ -1,5 +1,6 @@
 from leggio.modello import (
-    Accordo, Nota, NotaQ, Parola, Riga, Ritmo, Song, carica_json, salva_json,
+    Accordo, Nota, NotaQ, Parola, Riga, Ritmo, Song, Traccia, carica_json,
+    salva_json, tracce_predefinite,
 )
 
 
@@ -57,3 +58,48 @@ def test_fonte_testo_predefinita_e_retrocompatibile():
     assert Song.from_dict(d).fonte_testo == "voce"
     s.fonte_testo = "lrclib"
     assert Song.from_dict(s.to_dict()) == s
+
+
+def test_tracce_predefinite_quattro_casi():
+    def v(cori, sax):
+        return [(t.id, t.nome, t.file, t.volume) for t in tracce_predefinite(cori, sax)]
+
+    assert v(True, False) == [
+        ("base", "Base", "base.mp3", 1.0),
+        ("voce_solista", "Voce solista", "voce_solista.mp3", 0.0),
+        ("cori", "Cori", "cori.mp3", 0.3),
+    ]
+    assert v(True, True) == [
+        ("base_senza_sax", "Base senza sax", "base_senza_sax.mp3", 1.0),
+        ("sax", "Sax", "sax.mp3", 0.0),
+        ("voce_solista", "Voce solista", "voce_solista.mp3", 0.0),
+        ("cori", "Cori", "cori.mp3", 0.3),
+    ]
+    assert v(False, False) == [
+        ("base", "Base", "base.mp3", 1.0),
+        ("voce", "Voce", "voce.mp3", 0.0),
+    ]
+    assert v(False, True) == [
+        ("base_senza_sax", "Base senza sax", "base_senza_sax.mp3", 1.0),
+        ("sax", "Sax", "sax.mp3", 0.0),
+        ("voce", "Voce", "voce.mp3", 0.0),
+    ]
+
+
+def test_song_json_con_tracce_round_trip(tmp_path):
+    s = esempio_song()
+    s.tracce = tracce_predefinite(True, True)
+    salva_json(s, tmp_path / "song.json")
+    s2 = carica_json(tmp_path / "song.json")
+    assert s2 == s
+    assert s2.tracce[3] == Traccia("cori", "Cori", "cori.mp3", 0.3)
+
+
+def test_song_json_vecchio_senza_tracce(tmp_path):
+    d = esempio_song().to_dict()
+    del d["tracce"]
+    s = Song.from_dict(d)
+    assert s.tracce == []
+    d2 = s.to_dict()
+    d2.pop("tracce")
+    assert d2 == d

@@ -305,7 +305,8 @@ def allinea_con_righe(voce_wav: Path, testo: str, lingua: str | None = None,
         return [], []
     pulito = "\n".join(" ".join(r) for r in righe)
     lingua = lingua or lingua_cantata(voce_wav, modello)
-    risultato = _allinea_zitto(modello, str(voce_wav), pulito, lingua, original_split=True)
+    # audio già decodificato: con un percorso stable-ts chiamerebbe il programma ffmpeg
+    risultato = _allinea_zitto(modello, carica_16k(voce_wav), pulito, lingua, original_split=True)
     parole = [p for p, _ in _parole_allineate(risultato)]
     a_capo = calcola_a_capo([" ".join(r) for r in righe], parole)
     return parole, a_capo

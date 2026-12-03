@@ -70,3 +70,34 @@ def test_in_mp3(tmp_path):
 def test_in_mp3_errore(tmp_path):
     with pytest.raises(ErroreAudio, match="MP3"):
         in_mp3(tmp_path / "manca.wav", tmp_path / "o.mp3")
+
+
+def test_assicura_ffmpeg_senza_ffmpeg_sul_path(tmp_path, monkeypatch):
+    import os
+    import shutil
+
+    from leggio.audio import assicura_ffmpeg
+
+    vuota = tmp_path / "vuota"
+    vuota.mkdir()
+    monkeypatch.setenv("PATH", str(vuota))
+    assert shutil.which("ffmpeg") is None
+    exe = assicura_ffmpeg(tmp_path / "ff")
+    trovato = shutil.which("ffmpeg")
+    assert trovato is not None and os.path.samefile(trovato, exe)
+    assert os.environ["PATH"].split(os.pathsep) == [str(tmp_path / "ff"), str(vuota)]
+    r = subprocess.run([trovato, "-version"], capture_output=True, text=True)
+    assert r.returncode == 0 and "ffmpeg" in r.stdout
+    # idempotente: niente doppioni nel PATH, stesso file
+    assert assicura_ffmpeg(tmp_path / "ff") == exe
+    assert os.environ["PATH"].split(os.pathsep) == [str(tmp_path / "ff"), str(vuota)]
+
+
+def test_assicura_ffmpeg_aggiorna_pydub(tmp_path, monkeypatch):
+    pydub = pytest.importorskip("pydub")
+    from leggio.audio import assicura_ffmpeg
+
+    monkeypatch.setattr(pydub.AudioSegment, "converter", "ffmpeg")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    exe = assicura_ffmpeg(tmp_path / "ff")
+    assert pydub.AudioSegment.converter == str(exe)

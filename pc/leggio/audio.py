@@ -1,7 +1,10 @@
 """Decodifica audio con ffmpeg e conversione in MP3."""
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import imageio_ffmpeg
@@ -19,6 +22,46 @@ def _ffmpeg(argomenti: list[str]) -> subprocess.CompletedProcess:
     exe = imageio_ffmpeg.get_ffmpeg_exe()
     return subprocess.run([exe, "-y", "-loglevel", "error", *argomenti],
                           capture_output=True, encoding="utf-8", errors="replace")
+
+
+def cartella_cache() -> Path:
+    """Cartella dei file di appoggio di Leggio fuori dal repository
+    (Windows: %LOCALAPPDATA%\\Leggio; altrove: ~/.cache/leggio)."""
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        return Path(base) / "Leggio"
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "leggio"
+
+
+def assicura_ffmpeg(cartella: Path | None = None) -> Path:
+    """Rende `ffmpeg` raggiungibile da PATH anche dove non è installato.
+
+    Alcune librerie (audio-separator, pydub, stable-ts) cercano un programma
+    chiamato `ffmpeg` sul PATH. Si usa quello del pacchetto imageio-ffmpeg: lo si
+    collega (o copia) come `ffmpeg.exe` / `ffmpeg` nella cartella `cartella`
+    (predefinita: `cartella_cache()/ffmpeg`), messa in testa a PATH. Si può
+    chiamare più volte. Ritorna il percorso del programma."""
+    nome = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+    cartella = Path(cartella) if cartella is not None else cartella_cache() / "ffmpeg"
+    sorgente = Path(imageio_ffmpeg.get_ffmpeg_exe())
+    dest = cartella / nome
+    if not (dest.is_file() and dest.stat().st_size == sorgente.stat().st_size):
+        cartella.mkdir(parents=True, exist_ok=True)
+        provvisorio = cartella / (nome + ".parziale")
+        provvisorio.unlink(missing_ok=True)
+        try:
+            os.link(sorgente, provvisorio)  # nessuna copia se sono sullo stesso disco
+        except OSError:
+            shutil.copy2(sorgente, provvisorio)
+        os.replace(provvisorio, dest)
+    altri = [p for p in os.environ.get("PATH", "").split(os.pathsep)
+             if p and os.path.normcase(p) != os.path.normcase(str(cartella))]
+    os.environ["PATH"] = os.pathsep.join([str(cartella)] + altri)
+    # pydub cerca ffmpeg una volta sola, quando viene importato
+    pydub = sys.modules.get("pydub")
+    if pydub is not None:
+        pydub.AudioSegment.converter = str(dest)
+    return dest
 
 
 def decodifica(sorgente: Path, dest_wav: Path) -> float:

@@ -282,3 +282,10 @@ def test_errore_nell_allineamento_online_ricade_su_whisper(tmp_path, mix, finti,
     song = elabora(mix, tmp_path / "c")
     assert "trascrivi" in finti and song.fonte_testo == "voce"
     assert "LRCLIB" in caplog.text and "allineatore rotto" in caplog.text
+
+
+def test_elabora_rende_disponibile_ffmpeg(tmp_path, mix, finti, monkeypatch):
+    chiamate = []
+    monkeypatch.setattr(pipeline.audio, "assicura_ffmpeg", lambda *a: chiamate.append(a))
+    elabora(mix, tmp_path / "c")
+    assert chiamate == [()]

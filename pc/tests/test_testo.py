@@ -230,6 +230,9 @@ def test_allinea_con_lingua_non_rileva(tmp_path, monkeypatch):
     monkeypatch.setattr(testo, "_stable", lambda nome: finto)
     testo.allinea_con_righe(f, "gatto", "en")
     assert finto.visto["lingua"] == "en" and "audio" not in finto.visto
+    # all'allineatore va l'audio a 16 kHz, non il percorso (stable-ts userebbe ffmpeg)
+    pezzo = finto.visto["pezzo"]
+    assert isinstance(pezzo, np.ndarray) and pezzo.dtype == np.float32 and len(pezzo) == 16000
 
 
 def test_allinea_tratto_tempi_assoluti_e_probabilita(monkeypatch):

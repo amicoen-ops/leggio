@@ -75,6 +75,7 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
     def passo(i: int, interno: float = 0.0) -> None:
         progresso(PASSI[i][0], min(1.0, (inizi[i] + pesi[i] * interno) / 100))
 
+    audio.assicura_ffmpeg()  # audio-separator, pydub e stable-ts cercano `ffmpeg` sul PATH
     cartella.mkdir(parents=True, exist_ok=True)
     mix = cartella / "_mix.wav"
     base_wav, voce_wav = cartella / "base.wav", cartella / "voce.wav"

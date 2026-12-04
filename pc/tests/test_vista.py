@@ -116,3 +116,25 @@ def test_spartito_xml(client):
     assert r.headers["content-type"].startswith("application/vnd.recordare.musicxml+xml")
     assert "<score-partwise" in r.text
     assert client.get("/api/canzoni/prova/spartito?strumento=x").status_code == 422
+
+
+def test_rotta_battute(client):
+    r = client.get("/api/canzoni/prova/spartito/battute")
+    assert r.status_code == 200
+    j = r.json()
+    assert "metro" not in j  # il client non lo usa
+    assert [b["numero"] for b in j["battute"]] == [1]
+    assert j["battute"][0]["inizio"] == 0.0 and j["battute"][0]["fine"] == 2.0
+    assert j["battute"][0]["quarti"] == 4.0
+    assert client.get("/api/canzoni/nuova/spartito/battute").status_code == 404
+
+
+def test_rotta_battute_canzone_senza_note(tmp_path):
+    d = tmp_path / "muta"
+    d.mkdir()
+    song = _song()
+    song.note = []
+    salva_json(song, d / "song.json")
+    r = TestClient(crea_app(tmp_path)).get("/api/canzoni/muta/spartito/battute")
+    assert r.status_code == 200
+    assert r.json() == {"battute": []}

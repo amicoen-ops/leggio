@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { htmlRiga, accordoCorrenteESuccessivo, testoTempo, pianoConteggio } from "../js/suona.js";
+import {
+  htmlRiga, accordoCorrenteESuccessivo, testoTempo, pianoConteggio, modalitaEffettiva, strumentoSpartito,
+} from "../js/suona.js";
 import { rimanda } from "../js/mixer.js";
 import { puntiUkulele } from "../js/ukulele-svg.js";
 
@@ -146,4 +148,27 @@ test("pianoConteggio con il loop A–B: non si esce dal loop", () => {
   circa(corto.avvio - corto.clic[3].quando, 0.5);
   // senza loop resta il comportamento di prima
   assert.equal(pianoConteggio(ritmo, 5.5, 1, 0, 0, null).partenza, 6);
+});
+
+test("modalitaEffettiva: «Entrambi» sul telefono in orizzontale diventa «Spartito»", () => {
+  assert.equal(modalitaEffettiva("entrambi", 844, 390), "spartito");
+  assert.equal(modalitaEffettiva("entrambi", 900, 500), "spartito"); // 500 px compresi
+  assert.equal(modalitaEffettiva("entrambi", 1180, 820), "entrambi");
+  assert.equal(modalitaEffettiva("entrambi", 390, 844), "entrambi");
+  assert.equal(modalitaEffettiva("entrambi", 820, 1180), "entrambi");
+});
+
+test("modalitaEffettiva: Testo e Spartito restano come sono, sconosciuta = Testo", () => {
+  assert.equal(modalitaEffettiva("testo", 844, 390), "testo");
+  assert.equal(modalitaEffettiva("spartito", 844, 390), "spartito");
+  assert.equal(modalitaEffettiva("spartito", 1180, 820), "spartito");
+  assert.equal(modalitaEffettiva("boh", 1180, 820), "testo");
+  assert.equal(modalitaEffettiva(null, 1180, 820), "testo");
+});
+
+test("strumentoSpartito: l'ukulele legge lo spartito Concert", () => {
+  assert.equal(strumentoSpartito("ukulele"), "concert");
+  assert.equal(strumentoSpartito("mib"), "mib");
+  assert.equal(strumentoSpartito("sib"), "sib");
+  assert.equal(strumentoSpartito("concert"), "concert");
 });

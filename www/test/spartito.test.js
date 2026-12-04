@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { posizioneBattuta, indiceNotaInBattuta, indiceFermata } from "../js/spartito.js";
+import { posizioneBattuta, indiceNotaInBattuta, indiceFermata, prefissiFermate, Spartito } from "../js/spartito.js";
 import * as api from "../js/api.js";
 
 // 4/4 a 120 BPM (2 s a battuta) con un levare di un quarto (0.5 s) prima di 1.0 s
@@ -71,6 +71,67 @@ test("indiceFermata: dal tempo alla fermata del cursore, levare compreso", () =>
 test("indiceFermata: misura senza fermate resta sull'ultima fermata prima", () => {
   const fermate = [[0], [], [0]];
   assert.equal(indiceFermata(fermate, battute, 2.0), 0);
+});
+
+test("prefissiFermate: fermate prima di ogni misura, calcolate una volta", () => {
+  assert.deepEqual(prefissiFermate([[0], [0, 1, 2, 3], [0]]), [0, 1, 5]);
+  assert.deepEqual(prefissiFermate([[0], [], [0]]), [0, 1, 1]);
+  assert.deepEqual(prefissiFermate([]), []);
+});
+
+test("indiceFermata: con i prefissi già calcolati dà gli stessi risultati", () => {
+  const fermate = [[0], [0, 1, 2, 3], [0]];
+  const prime = prefissiFermate(fermate);
+  for (const t of [0, 0.9, 1.0, 2.2, 4.9, 60]) {
+    assert.equal(indiceFermata(fermate, battute, t, prime), indiceFermata(fermate, battute, t));
+  }
+  assert.equal(indiceFermata([[0], [], [0]], battute, 2.0, prefissiFermate([[0], [], [0]])), 0);
+});
+
+// OSMD e DOM finti: basta quello che usa Spartito.carica
+function osmdFinto(caricamento) {
+  const stato = { distrutti: 0, opzioni: null };
+  globalThis.document = { createElement: () => ({ className: "", remove() {} }) };
+  globalThis.opensheetmusicdisplay = {
+    OpenSheetMusicDisplay: class {
+      constructor(_el, opzioni) { stato.opzioni = opzioni; this.EngravingRules = {}; }
+      load() { return caricamento(); }
+      destroy() { stato.distrutti++; }
+    },
+  };
+  return stato;
+}
+
+test("Spartito.carica: se OSMD non riesce a leggere il MusicXML, l'istanza a metà si distrugge", async () => {
+  const stato = osmdFinto(async () => { throw new Error("MusicXML illeggibile"); });
+  try {
+    const s = new Spartito({ append() {} });
+    await assert.rejects(s.carica("<rotto/>", battute), { message: "MusicXML illeggibile" });
+    assert.equal(stato.distrutti, 1);
+    assert.equal(s.osmd, null);
+    assert.equal(s.pronto, false);
+    s.chiudi();
+    assert.equal(stato.distrutti, 1); // niente doppia distruzione
+  } finally {
+    delete globalThis.document;
+    delete globalThis.opensheetmusicdisplay;
+  }
+});
+
+test("Spartito: le parole sotto le note si scelgono prima di caricare (drawLyrics)", async () => {
+  const stato = osmdFinto(async () => { throw new Error("basta così"); });
+  try {
+    const s = new Spartito({ append() {} });
+    s.mostraParole(false);
+    await assert.rejects(s.carica("<x/>", battute));
+    assert.equal(stato.opzioni.drawLyrics, false);
+    s.mostraParole(true);
+    await assert.rejects(s.carica("<x/>", battute));
+    assert.equal(stato.opzioni.drawLyrics, true);
+  } finally {
+    delete globalThis.document;
+    delete globalThis.opensheetmusicdisplay;
+  }
 });
 
 function finto(risposte) {

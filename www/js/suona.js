@@ -1,18 +1,25 @@
-// Vista Suona: testo con gli accordi, strumento, ukulele, mixer e comandi.
+// Vista Suona: testo con gli accordi, spartito, strumento, ukulele, mixer e comandi.
 //
 // Un solo orologio: ogni fotogramma legge `lettore.tempo` e cambia solo classi
-// quando cambiano la riga o la parola correnti (il correttore d'intonazione del
-// tablet lavora sul thread principale, quindi niente lavoro pesante per fotogramma).
+// quando cambiano la riga o la parola correnti, e sposta il cursore dello spartito
+// solo quando cambia la nota (il correttore d'intonazione del tablet lavora sul
+// thread principale, quindi niente lavoro pesante per fotogramma).
 import * as api from "./api.js";
 import { Lettore, tracceDaCanzone } from "./lettore.js";
 import { indiceRiga, indiceParola, passoVelocita, prossimoDownbeat } from "./tempo.js";
 import { creaMixer } from "./mixer.js";
 import { diagrammaUkulele } from "./ukulele-svg.js";
 import { creaSchermoAcceso } from "./schermo.js";
+import { Spartito } from "./spartito.js";
 
 const STRUMENTI = [
   ["concert", "Concert"], ["sib", "Si♭"], ["mib", "Mi♭"], ["ukulele", "Ukulele"],
 ];
+const MODALITA = [["testo", "Testo"], ["spartito", "Spartito"], ["entrambi", "Entrambi"]];
+const ALTEZZA_TELEFONO_ORIZZONTALE = 500; // come @media (max-height: 500px) in leggio.css
+const ZOOM_PREDEFINITO = 1.4;             // come in spartito.js
+const ZOOM_TELEFONO = 1;                  // sul telefono lo spartito è più piccolo
+const PASSO_ZOOM = 0.2;
 const NOMI_VECCHI = { base: "Base", voce: "Voce" };
 const ANTICIPO_CONTEGGIO = 0.1; // s tra il tocco e il primo click
 const SALTO = 5;
@@ -47,6 +54,20 @@ export function accordoCorrenteESuccessivo(accordi, t) {
     if (accordi[i].simbolo !== corrente) { successivo = accordi[i].simbolo; break; }
   }
   return { corrente, successivo };
+}
+
+// Modalità da mostrare davvero: sul telefono in orizzontale (alto al massimo 500 px)
+// non c'è posto per due cose, quindi «Entrambi» diventa «Spartito».
+// Una modalità sconosciuta vale «Testo».
+export function modalitaEffettiva(modalita, larghezza, altezza) {
+  if (!MODALITA.some(([k]) => k === modalita)) return "testo";
+  if (modalita === "entrambi" && altezza <= ALTEZZA_TELEFONO_ORIZZONTALE) return "spartito";
+  return modalita;
+}
+
+// Strumento dello spartito: l'ukulele legge lo spartito Concert.
+export function strumentoSpartito(strumento) {
+  return strumento === "ukulele" ? "concert" : strumento;
 }
 
 // 65.4 -> "1:05"
@@ -119,6 +140,8 @@ export function mostraSuona(contenitore, id) {
   let doremi = leggi("leggio.doremi", "0") === "1";
   let conteggio = leggi("leggio.conteggio", "0") === "1";
   let richiestaVista = 0;
+  let modalita = leggi("leggio.modalita", "testo");
+  if (!MODALITA.some(([k]) => k === modalita)) modalita = "testo";
   let mixer = null;
   let puntoA = null;
   let raf = 0;
@@ -148,6 +171,7 @@ export function mostraSuona(contenitore, id) {
       ricorda("leggio.strumento", k);
       for (const x of tastiStrumento) premuto(x, x === b);
       caricaVista();
+      if (modoMostrato !== "testo") preparaSpartito();
     });
     scelta.append(b);
     return b;
@@ -163,7 +187,22 @@ export function mostraSuona(contenitore, id) {
   const tMixer = tasto("Mixer", "apri-mixer");
   premuto(tMixer, false);
   tMixer.disabled = true;
-  barra.append(indietro, titolo, scelta, tDoremi, tMixer);
+  const sceltaModo = el("div", "scelta modo");
+  const tastiModo = MODALITA.map(([k, nome]) => {
+    const b = tasto(nome);
+    b.dataset.modalita = k;
+    premuto(b, k === modalita);
+    b.addEventListener("click", () => {
+      if (modalita === k) return;
+      modalita = k;
+      ricorda("leggio.modalita", k);
+      for (const x of tastiModo) premuto(x, x === b);
+      applicaModalita();
+    });
+    sceltaModo.append(b);
+    return b;
+  });
+  barra.append(indietro, titolo, sceltaModo, scelta, tDoremi, tMixer);
 
   // Testo e riquadri
   const corpo = el("div", "corpo");
@@ -172,9 +211,25 @@ export function mostraSuona(contenitore, id) {
   const stato = el("p", "stato", "Caricamento…");
   righeBox.append(stato);
   testo.append(righeBox);
+  // spartito sopra, testo sotto: la modalità dice quale si vede (data-modalita su .corpo)
+  const lettura = el("div", "lettura");
+  const zonaSpartito = el("section", "spartito");
+  zonaSpartito.setAttribute("aria-label", "Spartito");
+  const scorreSpartito = el("div", "spartito-scorre"); // l'elemento che scorre, per Spartito
+  const statoSpartito = el("p", "stato");
+  statoSpartito.hidden = true;
+  const zoomBox = el("div", "zoom");
+  const tZoomMeno = tasto("−", "", "Spartito più piccolo");
+  const tZoomPiu = tasto("+", "", "Spartito più grande");
+  zoomBox.append(tZoomMeno, tZoomPiu);
+  zoomBox.hidden = true;
+  const notaModo = el("p", "nota-modo", "Sul telefono in orizzontale c'è posto solo per lo spartito");
+  notaModo.hidden = true;
+  zonaSpartito.append(scorreSpartito, statoSpartito, zoomBox, notaModo);
+  lettura.append(zonaSpartito, testo);
   const ukulele = el("aside", "ukulele");
   ukulele.hidden = true;
-  corpo.append(testo, ukulele);
+  corpo.append(lettura, ukulele);
 
   // Comandi in basso
   const comandi = el("footer", "comandi");
@@ -316,6 +371,90 @@ export function mostraSuona(contenitore, id) {
     poi.classList.add("poi");
     ukulele.replaceChildren(ora, poi);
   }
+
+  // --- spartito: si carica solo quando serve, e resta passando da Spartito a Entrambi
+
+  let spartito = null;          // Spartito, creato la prima volta che serve
+  let promessaBattute = null;   // tempi delle misure: uguali per tutti gli strumenti
+  let strumentoChiesto = null;  // strumento del MusicXML caricato o in arrivo
+  let richiestaSpartito = 0;    // vale solo la risposta dell'ultima richiesta
+  let modoMostrato = null;
+
+  function zoomIniziale() {
+    const z = Number(leggi("leggio.zoomSpartito", ""));
+    if (Number.isFinite(z) && z > 0) return z;
+    return Math.min(innerWidth, innerHeight) <= 600 ? ZOOM_TELEFONO : ZOOM_PREDEFINITO;
+  }
+
+  function messaggioSpartito(messaggio) {
+    statoSpartito.textContent = messaggio || "";
+    statoSpartito.hidden = !messaggio;
+  }
+
+  async function preparaSpartito() {
+    const s = strumentoSpartito(strumento);
+    if (s === strumentoChiesto) return;
+    strumentoChiesto = s;
+    const n = ++richiestaSpartito;
+    if (!spartito) messaggioSpartito("Caricamento dello spartito…");
+    try {
+      if (!promessaBattute) promessaBattute = api.battute(id);
+      const { battute } = await promessaBattute;
+      if (!vivo || n !== richiestaSpartito) return;
+      if (!battute || !battute.length) {
+        messaggioSpartito("Spartito non disponibile per questa canzone");
+        return;
+      }
+      const xml = await api.spartito(id, s);
+      if (!vivo || n !== richiestaSpartito) return;
+      if (!spartito) {
+        spartito = new Spartito(scorreSpartito);
+        spartito.zoom(zoomIniziale());
+      }
+      spartito.mostraParole(modoMostrato !== "entrambi");
+      spartito.aggiorna(lettore.tempo); // carica() riparte da qui
+      await spartito.carica(xml, battute);
+      if (!vivo || n !== richiestaSpartito) return;
+      messaggioSpartito("");
+      zoomBox.hidden = false;
+      zonaSpartito.dataset.strumento = s;
+      spartito.aggiorna(lettore.tempo);
+    } catch (e) {
+      if (!vivo || n !== richiestaSpartito) return;
+      promessaBattute = null;  // si riprova al prossimo cambio
+      strumentoChiesto = null;
+      messaggioSpartito(e.message);
+    }
+  }
+
+  function cambiaZoom(passo) {
+    if (!spartito) return;
+    const z = spartito.zoom(Math.round((spartito.livello + passo) * 10) / 10);
+    ricorda("leggio.zoomSpartito", String(z));
+  }
+  tZoomMeno.addEventListener("click", () => cambiaZoom(-PASSO_ZOOM));
+  tZoomPiu.addEventListener("click", () => cambiaZoom(PASSO_ZOOM));
+
+  // Mostra la modalità scelta, o «Spartito» al posto di «Entrambi» se lo schermo è basso.
+  function applicaModalita() {
+    const m = modalitaEffettiva(modalita, innerWidth, innerHeight);
+    notaModo.hidden = !(modalita === "entrambi" && m === "spartito");
+    if (m === modoMostrato) return;
+    modoMostrato = m;
+    corpo.dataset.modalita = m;
+    if (m !== "testo") {
+      if (spartito) spartito.mostraParole(m !== "entrambi"); // con il testo sotto, niente sillabe
+      preparaSpartito();
+    }
+    // le zone hanno cambiato altezza: riga corrente e cursore tornano al loro posto
+    requestAnimationFrame(() => {
+      if (!vivo) return;
+      if (m !== "spartito" && righeEl[iRiga]) centra(righeEl[iRiga], true);
+      if (m !== "testo" && spartito) spartito.dopoDisegno();
+    });
+  }
+  const suRidimensiona = () => applicaModalita();
+  addEventListener("resize", suRidimensiona);
 
   async function caricaVista() {
     const n = ++richiestaVista;
@@ -516,6 +655,7 @@ export function mostraSuona(contenitore, id) {
       aggiornaTesto(t);
       aggiornaUkulele(t);
     }
+    if (spartito && modoMostrato !== "testo") spartito.aggiorna(t);
     aggiornaComandi(t);
   }
 
@@ -541,6 +681,7 @@ export function mostraSuona(contenitore, id) {
     }
   })();
   aggiornaVelocita();
+  applicaModalita();
   raf = requestAnimationFrame(fotogramma);
 
   return () => {
@@ -548,6 +689,8 @@ export function mostraSuona(contenitore, id) {
     cancelAnimationFrame(raf);
     document.removeEventListener("keydown", suTasto);
     document.removeEventListener("keyup", suRilascio);
+    removeEventListener("resize", suRidimensiona);
+    if (spartito) spartito.chiudi();
     if (mixer) mixer.chiudi(); // salva subito un cambio in sospeso
     lettore.chiudi();
     schermo.disattiva();

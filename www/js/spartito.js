@@ -53,15 +53,32 @@ export function indiceNotaInBattuta(tempiNote, frazione, quarti) {
   return k;
 }
 
+// Quante fermate ci sono prima di ogni misura: prefissi[m] = somma delle fermate
+// delle misure 0..m-1. Si calcola una volta al caricamento.
+export function prefissiFermate(fermate) {
+  const prefissi = [];
+  let somma = 0;
+  for (const f of fermate) {
+    prefissi.push(somma);
+    somma += f.length;
+  }
+  return prefissi;
+}
+
 // Fermata del cursore (contando dall'inizio dello spartito) al tempo t.
 // `fermate[m]` sono i tempi in quarti delle fermate della misura m, nell'ordine in
 // cui il cursore le visita; m è l'indice nella lista delle battute (il levare è 0).
+// `prefissi` (facoltativo) = prefissiFermate(fermate), per non risommare a ogni fotogramma.
 // Una misura senza fermate tiene l'ultima fermata prima. Nessuna misura: null.
-export function indiceFermata(fermate, battute, t) {
+export function indiceFermata(fermate, battute, t, prefissi = null) {
   const pos = posizioneBattuta(battute, t);
   if (!pos) return null;
   let prima = 0;
-  for (let m = 0; m < pos.indice && m < fermate.length; m++) prima += fermate[m].length;
+  if (prefissi && pos.indice < prefissi.length) {
+    prima = prefissi[pos.indice];
+  } else {
+    for (let m = 0; m < pos.indice && m < fermate.length; m++) prima += fermate[m].length;
+  }
   const qui = fermate[pos.indice] || [];
   if (!qui.length) return Math.max(0, prima - 1);
   return prima + indiceNotaInBattuta(qui, pos.frazione, battute[pos.indice].quarti);
@@ -98,10 +115,12 @@ export class Spartito {
     this.osmd = null;
     this.battute = [];
     this.fermate = [];        // tempi in quarti delle fermate, per misura
+    this.prefissi = [];       // fermate prima di ogni misura (prefissiFermate)
     this.corrente = -1;       // fermata sotto il cursore
     this.ultimoT = null;
     this.alto = null;         // posizione del cursore dell'ultimo scorrimento
     this.livello = ZOOM_PREDEFINITO;
+    this.parole = true;       // sillabe sotto le note (drawLyrics di OSMD)
     this.chiuso = false;
     this.generazione = 0;     // un carica() più nuovo annulla quelli prima
   }
@@ -128,6 +147,7 @@ export class Spartito {
       drawLyricist: false,
       drawCredits: false,
       drawPartNames: false,
+      drawLyrics: this.parole,
       drawMeasureNumbers: true,
       drawMeasureNumbersOnlyAtSystemStart: true,
       defaultColorMusic: COLORE_MUSICA,
@@ -141,18 +161,24 @@ export class Spartito {
     try {
       await osmd.load(xml);
     } catch (e) {
-      if (this.chiuso || gen !== this.generazione) return; // annullato da chiudi() o da un carica() più nuovo
+      // annullato da chiudi() o da un carica() più nuovo: l'istanza l'hanno già distrutta loro
+      if (this.chiuso || gen !== this.generazione) return;
+      this.distruggiOsmd(); // niente OSMD a metà
       throw e;
     }
     if (this.chiuso || gen !== this.generazione) return;
     osmd.Zoom = this.livello;
+    osmd.EngravingRules.RenderLyrics = this.parole; // mostraParole() durante il caricamento
     osmd.render();
     this.fermate = this.leggiFermate();
+    this.prefissi = prefissiFermate(this.fermate);
     osmd.cursor.show();
     this.corrente = 0;
+    this.foglio.dataset.fermata = "0";
+    this.foglio.dataset.misura = "0";
     this.alto = null;
     if (this.ultimoT !== null) this.aggiorna(this.ultimoT);
-    else this.scorri();
+    this.scorri(); // anche se il cursore resta sulla prima fermata
   }
 
   // Tempi (in quarti dall'inizio misura) di ogni fermata del cursore, per misura.
@@ -174,7 +200,7 @@ export class Spartito {
   aggiorna(t) {
     this.ultimoT = t;
     if (!this.pronto) return;
-    const k = indiceFermata(this.fermate, this.battute, t);
+    const k = indiceFermata(this.fermate, this.battute, t, this.prefissi);
     if (k === null || k === this.corrente) return;
     const cursore = this.osmd.cursor;
     let passi = k - this.corrente;
@@ -185,6 +211,8 @@ export class Spartito {
     const it = cursore.Iterator;
     for (let i = 0; i < passi && !it.EndReached; i++) it.moveToNextVisibleVoiceEntry(false);
     this.corrente = k;
+    this.foglio.dataset.fermata = String(k); // per le prove nel browser
+    this.foglio.dataset.misura = String(posizioneBattuta(this.battute, t).indice);
     cursore.update();
     this.scorri();
   }
@@ -220,10 +248,22 @@ export class Spartito {
     return this.livello;
   }
 
+  // Sillabe sotto le note sì o no; se lo spartito c'è già si ridisegna (senza ricaricarlo).
+  mostraParole(si) {
+    si = !!si;
+    if (si === this.parole) return;
+    this.parole = si;
+    if (this.osmd && this.pronto && this.osmd.IsReadyToRender()) {
+      this.osmd.EngravingRules.RenderLyrics = si;
+      this.osmd.render(); // onRender rimette il cursore
+    }
+  }
+
   distruggiOsmd() {
     if (this.osmd) this.osmd.destroy();
     this.osmd = null;
     this.fermate = [];
+    this.prefissi = [];
     this.corrente = -1;
   }
 

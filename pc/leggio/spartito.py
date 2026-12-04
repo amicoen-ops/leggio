@@ -169,8 +169,13 @@ def tempi_battute(song: Song, griglia: int | None = None) -> list[dict]:
 
     Gli inizi seguono i battiti rilevati come `quantizza` (anche prima del primo
     battito, con tempi negativi). Oltre l'ultimo battito si estrapola col passo
-    dell'ultimo intervallo fra battiti. Nessuna nota: lista vuota."""
+    dell'ultimo intervallo fra battiti. Lista vuota (niente spartito) se non ci
+    sono note o battiti, o se il metro non è 3, 4 o 6: lo spartito scriverebbe
+    battute di lunghezza diversa da quelle della quantizzazione e il cursore
+    andrebbe fuori tempo."""
     griglia = griglia or song.griglia
+    if song.ritmo.metro not in (3, 4, 6) or not song.ritmo.beats:
+        return []
     metro = _metro_scritto(song)
     note_q, gruppi, u, lung, levare = _scomponi(song, griglia)
     if not gruppi:

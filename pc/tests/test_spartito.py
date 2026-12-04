@@ -296,3 +296,18 @@ def test_tempi_battute_oltre_l_ultimo_battito():
 def test_tempi_battute_senza_note():
     from leggio.spartito import tempi_battute
     assert tempi_battute(_song([])) == []
+
+
+@pytest.mark.parametrize("metro", [2, 5])
+def test_tempi_battute_metro_non_scrivibile(metro):
+    # metri diversi da 3, 4, 6: il cursore andrebbe fuori tempo -> niente spartito
+    from leggio.spartito import tempi_battute
+    s = _song([Nota(60, 0.0, 1.0), Nota(62, 2.0, 3.0)], ritmo=_ritmo(metro=metro))
+    assert tempi_battute(s) == []
+
+
+def test_tempi_battute_senza_battiti():
+    # song.json scritto a mano senza battiti: niente spartito, non un errore
+    from leggio.spartito import tempi_battute
+    s = _song([Nota(60, 0.0, 1.0)], ritmo=Ritmo(120.0, [], [], 4))
+    assert tempi_battute(s) == []

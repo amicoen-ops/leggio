@@ -20,6 +20,7 @@ const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 3;
 const ALTO = 0.12;       // il sistema corrente sta a questa frazione dell'altezza visibile
 const EPS = 1e-6;        // in quarti: una nota che comincia ora è già cominciata
+const ATTESA_RIDIMENSIONA = 250; // ms: tanti ridimensionamenti di fila danno un solo disegno
 
 // --- funzioni pure
 
@@ -84,6 +85,13 @@ export function indiceFermata(fermate, battute, t, prefissi = null) {
   return prima + indiceNotaInBattuta(qui, pos.frazione, battute[pos.indice].quarti);
 }
 
+// Il foglio va ridisegnato? Solo se la larghezza è cambiata davvero rispetto
+// all'ultimo disegno (o non c'è ancora un disegno). Larghezza 0 = fuori dalla pagina.
+export function serveRidisegno(larghezza, larghezzaDisegno) {
+  if (!(larghezza > 0)) return false;
+  return larghezzaDisegno === null || Math.abs(larghezza - larghezzaDisegno) >= 1;
+}
+
 // --- OSMD
 
 let promessaOsmd = null;
@@ -106,8 +114,15 @@ function caricaOsmd() {
   return promessaOsmd;
 }
 
+// Ogni disegno di OSMD blocca il thread principale (da mezzo secondo a qualche
+// secondo su un tablet), e sul tablet in HTTP lì lavora anche il correttore
+// d'intonazione: si ridisegna solo quando si vede e quando serve davvero.
+// Niente autoResize di OSMD: la larghezza la guarda un ResizeObserver nostro,
+// che aspetta la fine dei ridimensionamenti e non fa niente se il foglio è nascosto.
 export class Spartito {
-  constructor(contenitore) {
+  // `orologio` (facoltativo): () => tempo del lettore, per rimettere il cursore
+  // al tempo giusto subito dopo un disegno (che può durare anche un secondo).
+  constructor(contenitore, { orologio = null } = {}) {
     this.contenitore = contenitore; // l'elemento che scorre
     this.foglio = document.createElement("div");
     this.foglio.className = "spartito-foglio";
@@ -119,10 +134,22 @@ export class Spartito {
     this.corrente = -1;       // fermata sotto il cursore
     this.ultimoT = null;
     this.alto = null;         // posizione del cursore dell'ultimo scorrimento
+    this.subito = false;      // il prossimo scorrimento senza animazione
     this.livello = ZOOM_PREDEFINITO;
     this.parole = true;       // sillabe sotto le note (drawLyrics di OSMD)
     this.chiuso = false;
     this.generazione = 0;     // un carica() più nuovo annulla quelli prima
+    this.orologio = orologio;
+    this.visibile = true;     // con «Testo» il foglio è nascosto: niente disegni
+    this.sporco = false;      // zoom o parole cambiati mentre era nascosto
+    this.larghezzaDisegno = null;
+    this.timerDisegno = 0;
+    this.inArrivo = false;    // sta arrivando un altro MusicXML: il foglio di ora non si ridisegna
+    this.osservatore = null;
+    if (typeof ResizeObserver === "function") {
+      this.osservatore = new ResizeObserver(() => this.suRidimensiona());
+      this.osservatore.observe(contenitore);
+    }
   }
 
   get pronto() {
@@ -136,10 +163,11 @@ export class Spartito {
     const libreria = await caricaOsmd();
     if (this.chiuso || gen !== this.generazione) return;
     this.distruggiOsmd();
+    this.inArrivo = false;
     this.battute = battute || [];
     const osmd = new libreria.OpenSheetMusicDisplay(this.foglio, {
       backend: "svg",
-      autoResize: true,
+      autoResize: false, // vedi suRidimensiona
       followCursor: false,
       drawTitle: false,
       drawSubtitle: false,
@@ -169,7 +197,7 @@ export class Spartito {
     if (this.chiuso || gen !== this.generazione) return;
     osmd.Zoom = this.livello;
     osmd.EngravingRules.RenderLyrics = this.parole; // mostraParole() durante il caricamento
-    osmd.render();
+    this.disegna();
     this.fermate = this.leggiFermate();
     this.prefissi = prefissiFermate(this.fermate);
     osmd.cursor.show();
@@ -177,7 +205,9 @@ export class Spartito {
     this.foglio.dataset.fermata = "0";
     this.foglio.dataset.misura = "0";
     this.alto = null;
-    if (this.ultimoT !== null) this.aggiorna(this.ultimoT);
+    this.subito = true; // dopo un caricamento si va subito al cursore, senza scorrere
+    const t = this.orologio ? this.orologio() : this.ultimoT;
+    if (t !== null) this.aggiorna(t);
     this.scorri(); // anche se il cursore resta sulla prima fermata
   }
 
@@ -225,15 +255,68 @@ export class Spartito {
     const y = el.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop;
     if (this.alto !== null && Math.abs(y - this.alto) < 1) return;
     this.alto = y;
-    c.scrollTo({ top: Math.max(0, y - c.clientHeight * ALTO), behavior: "smooth" });
+    c.scrollTo({ top: Math.max(0, y - c.clientHeight * ALTO), behavior: this.subito ? "auto" : "smooth" });
+    this.subito = false;
   }
 
   dopoDisegno() {
-    // dopo un nuovo disegno (zoom, larghezza cambiata) il cursore va rimesso a posto
+    // dopo un nuovo disegno (zoom, larghezza cambiata) il cursore va rimesso a posto,
+    // al tempo di adesso: il disegno può aver tenuto fermo tutto per un po'
     if (!this.pronto) return;
     this.osmd.cursor.update();
     this.alto = null;
+    if (this.orologio) this.aggiorna(this.orologio());
     this.scorri();
+  }
+
+  larghezza() {
+    return this.foglio.clientWidth || 0;
+  }
+
+  // L'unico posto dove si chiama osmd.render().
+  disegna() {
+    clearTimeout(this.timerDisegno);
+    this.timerDisegno = 0;
+    this.sporco = false;
+    this.larghezzaDisegno = this.larghezza();
+    if (this.foglio.dataset) this.foglio.dataset.disegni = String(Number(this.foglio.dataset.disegni || 0) + 1);
+    this.osmd.render(); // onRender -> dopoDisegno
+  }
+
+  // Disegna fra `attesa` ms se serve ancora: un'altra richiesta prima rimanda.
+  pianificaDisegno(attesa) {
+    clearTimeout(this.timerDisegno);
+    this.timerDisegno = setTimeout(() => {
+      this.timerDisegno = 0;
+      if (this.chiuso || !this.visibile || this.inArrivo || !this.pronto) return;
+      if (this.sporco || serveRidisegno(this.larghezza(), this.larghezzaDisegno)) this.disegna();
+    }, attesa);
+  }
+
+  // Dal ResizeObserver: se il foglio si vede e la larghezza è cambiata davvero,
+  // un solo disegno alla fine dei ridimensionamenti. Nascosto: si vedrà a mostra(true).
+  suRidimensiona() {
+    if (this.chiuso || !this.visibile || !this.pronto) return;
+    if (!serveRidisegno(this.larghezza(), this.larghezzaDisegno)) return;
+    this.pianificaDisegno(ATTESA_RIDIMENSIONA);
+  }
+
+  // Il foglio si vede (Spartito, Entrambi) o no (Testo). Quando torna a vedersi
+  // si ridisegna una volta, e solo se nel frattempo è cambiato qualcosa.
+  mostra(si) {
+    this.visibile = !!si;
+    if (!this.visibile) {
+      clearTimeout(this.timerDisegno);
+      this.timerDisegno = 0;
+      return;
+    }
+    this.pianificaDisegno(0);
+  }
+
+  // Ridisegna ora se si vede, altrimenti quando si vedrà (o lo farà il prossimo carica()).
+  ridisegna() {
+    if (this.visibile && !this.inArrivo) this.disegna();
+    else this.sporco = true;
   }
 
   // Imposta lo zoom (1 = grandezza normale di OSMD) e ridisegna; restituisce quello usato.
@@ -241,9 +324,9 @@ export class Spartito {
     const z = Number(fattore);
     if (!Number.isFinite(z)) return this.livello;
     this.livello = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
-    if (this.osmd && this.osmd.IsReadyToRender()) {
+    if (this.osmd && this.pronto && this.osmd.IsReadyToRender()) {
       this.osmd.Zoom = this.livello;
-      this.osmd.render(); // onRender rimette il cursore
+      this.ridisegna();
     }
     return this.livello;
   }
@@ -255,11 +338,13 @@ export class Spartito {
     this.parole = si;
     if (this.osmd && this.pronto && this.osmd.IsReadyToRender()) {
       this.osmd.EngravingRules.RenderLyrics = si;
-      this.osmd.render(); // onRender rimette il cursore
+      this.ridisegna();
     }
   }
 
   distruggiOsmd() {
+    clearTimeout(this.timerDisegno);
+    this.timerDisegno = 0;
     if (this.osmd) this.osmd.destroy();
     this.osmd = null;
     this.fermate = [];
@@ -267,8 +352,29 @@ export class Spartito {
     this.corrente = -1;
   }
 
+  // Sta per arrivare un carica() (strumento cambiato): fino ad allora niente
+  // disegni del foglio vecchio, il nuovo si disegna comunque.
+  attendiCarica() {
+    this.inArrivo = true;
+    clearTimeout(this.timerDisegno);
+    this.timerDisegno = 0;
+  }
+
+  // Toglie il foglio disegnato (per esempio se il nuovo strumento non si carica):
+  // meglio niente che lo spartito di un altro strumento.
+  svuota() {
+    this.generazione++; // annulla un carica() in corso
+    this.distruggiOsmd();
+    this.larghezzaDisegno = null;
+    this.sporco = false;
+    this.inArrivo = false;
+    delete this.foglio.dataset.fermata;
+    delete this.foglio.dataset.misura;
+  }
+
   chiudi() {
     this.chiuso = true;
+    if (this.osservatore) this.osservatore.disconnect();
     this.distruggiOsmd();
     this.foglio.remove();
   }

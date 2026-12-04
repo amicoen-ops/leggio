@@ -87,11 +87,12 @@ main.vista-suona { max-width: none; padding: 0; gap: 0; height: 100vh; height: 1
 .corpo[data-modalita="spartito"] .spartito { flex: 1 1 0; visibility: visible; }
 .corpo[data-modalita="spartito"] .testo { display: none; }
 .corpo[data-modalita="entrambi"] .spartito { flex: 0 0 60%; visibility: visible; border-bottom: 1px solid var(--bordo); }
-.spartito-scorre { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 12px 40vh; scrollbar-width: none; }
+/* a destra c'è la colonna dei tasti dello zoom: la musica non ci passa mai sotto */
+.spartito-scorre { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 68px 40vh 12px; scrollbar-width: none; }
 .spartito-scorre::-webkit-scrollbar { display: none; }
 .spartito > .stato { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0; padding: 0 24px; }
-/* in basso a destra: il sistema che si suona sta in alto e non resta coperto */
-.zoom { position: absolute; bottom: 8px; right: 12px; display: flex; gap: 8px; z-index: 1; }
+/* in colonna sul bordo destro, fuori dal foglio (vedi il margine di .spartito-scorre) */
+.zoom { position: absolute; bottom: 8px; right: 8px; display: flex; flex-direction: column-reverse; gap: 8px; z-index: 1; }
 .zoom .tasto { min-height: 48px; min-width: 48px; padding: 0; font-size: 28px; background: #1c2027e6; }
 .nota-modo { flex: none; margin: 0; padding: 2px 12px; color: var(--accento); font-size: 15px; text-align: left; }
 .testo { flex: 1; min-width: 0; overflow-y: auto; position: relative; padding: 0 28px; scrollbar-width: none; }
@@ -177,14 +178,23 @@ main.vista-suona { max-width: none; padding: 0; gap: 0; height: 100vh; height: 1
 .comandi .nota { color: var(--accento); font-size: 18px; text-align: center; }
 .schermo-acceso { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; bottom: 0; right: 0; }
 
+/* tablet: barra più compatta, così il titolo resta leggibile (almeno una dozzina di lettere) */
+@media (max-width: 1279px) {
+  .barra { gap: 8px; }
+  .barra .titolo { font-size: 26px; min-width: 7em; }
+  .barra .tasto { font-size: 20px; padding: 0 14px; }
+  .barra .scelta .tasto { padding: 0 10px; }
+  .barra .indietro { font-size: 36px; padding: 0 14px; }
+}
+
 @media (orientation: portrait) {
   .corpo { flex-direction: column; }
   .ukulele { width: auto; flex-direction: row; justify-content: center; align-items: flex-end; gap: 40px; padding: 10px; border-left: 0; border-top: 1px solid var(--bordo); }
   .righe { padding: 30vh 0; }
-  /* due righe: indietro e titolo, poi strumento, Do-Re-Mi e Mixer */
+  /* due righe: indietro, titolo, Do-Re-Mi e Mixer; poi strumento (e Testo/Spartito/Entrambi, se non sta sopra) */
   .barra { gap: 8px 10px; padding: 10px 12px; }
-  .barra .tasto { padding: 0 14px; }
-  .barra .titolo { flex: 1 1 calc(100% - 80px); font-size: 26px; }
+  .barra .doremi, .barra .apri-mixer { order: 1; }
+  .barra .scelta { order: 2; }
   .diagramma { flex-direction: row; gap: 12px; }
   .diagramma .etichetta { writing-mode: vertical-rl; transform: rotate(180deg); }
   .diagramma svg { width: 110px; }
@@ -202,7 +212,7 @@ main.vista-suona { max-width: none; padding: 0; gap: 0; height: 100vh; height: 1
   .canzone .tasto { padding: 0 12px; font-size: 19px; }
   .barra { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ind tit mix" "sce sce dor" "mod mod mod"; gap: 6px 8px; padding: 6px 8px; }
   .barra .indietro { grid-area: ind; font-size: 32px; padding: 0 12px; }
-  .barra .titolo { grid-area: tit; font-size: 22px; }
+  .barra .titolo { grid-area: tit; font-size: 22px; min-width: 0; }
   .barra .apri-mixer { grid-area: mix; }
   .barra .doremi { grid-area: dor; }
   .scelta { grid-area: sce; }
@@ -210,6 +220,10 @@ main.vista-suona { max-width: none; padding: 0; gap: 0; height: 100vh; height: 1
   .corpo[data-modalita="entrambi"] .spartito { flex-basis: 50%; }
   .scelta .tasto { flex: 1 1 auto; }
   .barra .tasto, .tasti .tasto { min-height: 48px; min-width: 48px; font-size: 19px; padding: 0 8px; }
+  .barra .scelta .tasto { padding: 0 8px; }
+  .spartito-scorre { padding-right: 58px; padding-left: 8px; }
+  .zoom { right: 6px; bottom: 6px; }
+  .zoom .tasto { min-height: 46px; min-width: 46px; }
   .riga { font-size: 30px; padding: 8px 10px; }
   .testo { padding: 0 10px; }
   .ukulele { gap: 24px; padding: 6px; }
@@ -234,9 +248,10 @@ main.vista-suona { max-width: none; padding: 0; gap: 0; height: 100vh; height: 1
 @media (max-height: 500px) {
   .barra { padding: 4px 12px; gap: 8px; flex-wrap: nowrap; }
   .barra .indietro { font-size: 32px; padding: 0 12px; }
-  .barra .titolo { flex: 1 1 0; font-size: 22px; }
-  .barra .scelta .tasto { padding: 0 8px; }
+  .barra .titolo { flex: 1 1 0; font-size: 20px; min-width: 0; }
   .barra .tasto, .tasti .tasto { min-height: 44px; min-width: 44px; font-size: 19px; padding: 0 10px; }
+  .barra .tasto { font-size: 17px; padding: 0 8px; }
+  .barra .scelta .tasto { padding: 0 6px; }
   /* solo tre righe: quella prima, quella di ora (in mezzo) e quella dopo */
   .testo { overflow: hidden; padding: 0 12px; }
   .righe { padding: 6px 0; min-height: 100%; display: flex; flex-direction: column; justify-content: center; }

@@ -344,10 +344,13 @@ def test_spartito(server, tmp_path):
         assert pag.evaluate("localStorage.getItem('leggio.modalita')") == "entrambi"
         pag.click(".tasto.play")  # pausa
 
-        # uscita dalla vista: lo spartito si chiude
+        # uscita dalla vista: lo spartito si chiude (OSMD distrutto: il foglio staccato
+        # dalla pagina non ha più l'svg, che invece resterebbe senza chiudi())
+        pag.evaluate("window.__foglio = document.querySelector('.spartito-foglio')")
         pag.click(".barra .indietro")
         pag.wait_for_selector(".canzone .titolo")
         assert pag.locator(".spartito-foglio").count() == 0
+        assert pag.evaluate("window.__foglio.querySelector('svg') === null")
         assert errori == []
         ctx.close()
 
@@ -399,7 +402,7 @@ def test_spartito(server, tmp_path):
         # melodia vuota: al posto dello spartito un messaggio
         ctx = browser.new_context(viewport={"width": 1180, "height": 820})
         ctx.route("**/spartito/battute", lambda r: r.fulfill(
-            status=200, content_type="application/json", body='{"battute": [], "metro": 4}'))
+            status=200, content_type="application/json", body='{"battute": []}'))
         pag = ctx.new_page()
         errori = []
         pag.on("pageerror", lambda e: errori.append(str(e)))
@@ -411,4 +414,114 @@ def test_spartito(server, tmp_path):
         assert pag.locator(".spartito-foglio").count() == 0
         assert errori == []
         ctx.close()
+        browser.close()
+
+
+def _disegni(pag):
+    return int(pag.get_attribute(".spartito-foglio", "data-disegni") or 0)
+
+
+def _zoom_fuori_dal_foglio(pag):
+    return pag.evaluate("""() => {
+        const z = document.querySelector('.zoom').getBoundingClientRect();
+        const s = document.querySelector('.spartito-scorre svg').getBoundingClientRect();
+        return z.left >= s.right - 1; }""")
+
+
+def test_spartito_ridisegni_errori_e_barra(server, tmp_path):
+    """Con «Testo» lo spartito non si ridisegna; uno strumento che non si carica non lascia
+    il foglio vecchio; i tasti dello zoom non coprono la musica; il titolo resta leggibile."""
+    sync = pytest.importorskip("playwright.sync_api")
+    if not Path(CHROMIUM).exists():
+        pytest.skip("Chromium non trovato")
+    fuori = Path(os.environ.get("LEGGIO_SCREENSHOT", tmp_path / "schermate"))
+    fuori.mkdir(parents=True, exist_ok=True)
+    telefono = {"is_mobile": True, "has_touch": True, "device_scale_factor": 2}
+    with sync.sync_playwright() as p:
+        browser = p.chromium.launch(
+            executable_path=CHROMIUM,
+            args=["--autoplay-policy=no-user-gesture-required"])
+
+        ctx, pag, errori = _apri_suona(browser, server, {"width": 1180, "height": 820})
+        pag.click('[data-modalita="spartito"]')
+        _spartito_pronto(pag, "concert")
+        assert _zoom_fuori_dal_foglio(pag)
+        pag.click(".tasto.play")
+        pag.wait_for_timeout(500)
+
+        # Testo: mixer, zoom salvato e finestra più stretta non ridisegnano il foglio nascosto
+        pag.click('[data-modalita="testo"]')
+        prima = _disegni(pag)
+        pag.click(".apri-mixer")
+        pag.wait_for_timeout(400)
+        pag.click(".apri-mixer")
+        pag.set_viewport_size({"width": 1100, "height": 820})
+        pag.wait_for_timeout(600)
+        assert _disegni(pag) == prima
+        # di nuovo Spartito: un solo disegno (la larghezza è cambiata), cursore al tempo giusto
+        pag.click('[data-modalita="spartito"]')
+        pag.wait_for_function(f"Number(document.querySelector('.spartito-foglio').dataset.disegni) === {prima + 1}")
+        pag.wait_for_timeout(400)
+        assert _disegni(pag) == prima + 1
+        t = pag.evaluate("parseInt(document.querySelector('.posizione').textContent.split(':')[1])")
+        assert abs(_misura(pag) - t // 2) <= 1  # 2 s a battuta
+        # mixer aperto e chiuso in Spartito: al massimo un disegno per volta (ridimensionamenti uniti)
+        prima = _disegni(pag)
+        pag.click(".apri-mixer")
+        pag.wait_for_timeout(700)
+        assert _disegni(pag) == prima + 1
+        pag.click(".apri-mixer")
+        pag.wait_for_timeout(700)
+        assert _disegni(pag) == prima + 2
+        assert "⏸" in pag.inner_text(".tasto.play")  # l'audio non si è fermato
+        # Si♭ mentre suona: il cursore torna alla misura del tempo di adesso
+        pag.click('[data-strumento="sib"]')
+        _spartito_pronto(pag, "sib")
+        pag.wait_for_timeout(300)
+        t = pag.evaluate("parseInt(document.querySelector('.posizione').textContent.split(':')[1])")
+        assert abs(_misura(pag) - t // 2) <= 1
+        assert "⏸" in pag.inner_text(".tasto.play")
+        pag.click(".tasto.play")
+
+        # Mi♭ non si carica: niente spartito Concert sotto il messaggio
+        ctx.route("**/spartito?strumento=mib", lambda r: r.fulfill(
+            status=500, content_type="application/json", body='{"errore": "Errore di prova"}'))
+        pag.click('[data-strumento="mib"]')
+        pag.wait_for_selector(".spartito .stato:has-text('Spartito non caricato: Errore di prova')")
+        assert pag.locator(".spartito-scorre svg").count() == 0
+        assert pag.locator(".zoom").is_hidden()
+        # si torna a Concert: lo spartito c'è di nuovo
+        pag.click('[data-strumento="concert"]')
+        _spartito_pronto(pag, "concert")
+        assert pag.locator(".spartito > .stato").is_hidden()
+        assert errori == []
+        ctx.close()
+
+        # barra: il titolo leggibile a 1024×768, due righe sul tablet in verticale
+        for dimensioni, nome in [({"width": 1024, "height": 768}, "tablet-1024"),
+                                 ({"width": 820, "height": 1180}, "tablet-verticale")]:
+            ctx, pag, errori = _apri_suona(browser, server, dimensioni, device_scale_factor=2)
+            pag.click('[data-modalita="entrambi"]')
+            _spartito_pronto(pag, "concert")
+            misure = pag.evaluate("""() => ({
+                titolo: document.querySelector('.barra .titolo').getBoundingClientRect().width,
+                barra: document.querySelector('.barra').getBoundingClientRect().height })""")
+            assert misure["titolo"] >= 150      # una dozzina di lettere
+            assert misure["barra"] <= 150       # al massimo due righe
+            assert _zoom_fuori_dal_foglio(pag)
+            pag.screenshot(path=str(fuori / f"{nome}-entrambi.png"))
+            assert errori == []
+            ctx.close()
+
+        # telefono, in verticale e in orizzontale: i tasti dello zoom fuori dal foglio
+        for dimensioni, modo in [({"width": 390, "height": 844}, "spartito"),
+                                 ({"width": 844, "height": 390}, "entrambi")]:
+            ctx, pag, errori = _apri_suona(browser, server, dimensioni, **telefono)
+            pag.click(f'[data-modalita="{modo}"]')
+            _spartito_pronto(pag, "concert")
+            assert _zoom_fuori_dal_foglio(pag)
+            assert pag.evaluate("document.documentElement.scrollWidth") <= dimensioni["width"]
+            pag.screenshot(path=str(fuori / f"telefono-{dimensioni['width']}-{modo}.png"))
+            assert errori == []
+            ctx.close()
         browser.close()

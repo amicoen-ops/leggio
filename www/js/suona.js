@@ -396,7 +396,8 @@ export function mostraSuona(contenitore, id) {
     if (s === strumentoChiesto) return;
     strumentoChiesto = s;
     const n = ++richiestaSpartito;
-    if (!spartito) messaggioSpartito("Caricamento dello spartito…");
+    if (spartito) spartito.attendiCarica(); // il foglio vecchio non si ridisegna più
+    if (!spartito || !spartito.pronto) messaggioSpartito("Caricamento dello spartito…");
     try {
       if (!promessaBattute) promessaBattute = api.battute(id);
       const { battute } = await promessaBattute;
@@ -408,8 +409,9 @@ export function mostraSuona(contenitore, id) {
       const xml = await api.spartito(id, s);
       if (!vivo || n !== richiestaSpartito) return;
       if (!spartito) {
-        spartito = new Spartito(scorreSpartito);
+        spartito = new Spartito(scorreSpartito, { orologio: () => lettore.tempo });
         spartito.zoom(zoomIniziale());
+        spartito.mostra(modoMostrato !== "testo");
       }
       spartito.mostraParole(modoMostrato !== "entrambi");
       spartito.aggiorna(lettore.tempo); // carica() riparte da qui
@@ -423,7 +425,11 @@ export function mostraSuona(contenitore, id) {
       if (!vivo || n !== richiestaSpartito) return;
       promessaBattute = null;  // si riprova al prossimo cambio
       strumentoChiesto = null;
-      messaggioSpartito(e.message);
+      // niente spartito di un altro strumento sotto il messaggio
+      if (spartito) spartito.svuota();
+      zoomBox.hidden = true;
+      delete zonaSpartito.dataset.strumento;
+      messaggioSpartito(`Spartito non caricato: ${e.message}`);
     }
   }
 
@@ -443,8 +449,13 @@ export function mostraSuona(contenitore, id) {
     modoMostrato = m;
     corpo.dataset.modalita = m;
     if (m !== "testo") {
-      if (spartito) spartito.mostraParole(m !== "entrambi"); // con il testo sotto, niente sillabe
+      if (spartito) {
+        spartito.mostraParole(m !== "entrambi"); // con il testo sotto, niente sillabe
+        spartito.mostra(true); // un solo disegno, e solo se è cambiato qualcosa da nascosto
+      }
       preparaSpartito();
+    } else if (spartito) {
+      spartito.mostra(false); // con «Testo» non si ridisegna mai (né mixer, né zoom, né rotazione)
     }
     // le zone hanno cambiato altezza: riga corrente e cursore tornano al loro posto
     requestAnimationFrame(() => {

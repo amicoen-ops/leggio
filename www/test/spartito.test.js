@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { posizioneBattuta, indiceNotaInBattuta, indiceFermata, prefissiFermate, Spartito } from "../js/spartito.js";
+import {
+  posizioneBattuta, indiceNotaInBattuta, indiceFermata, prefissiFermate, serveRidisegno, Spartito,
+} from "../js/spartito.js";
 import * as api from "../js/api.js";
 
 // 4/4 a 120 BPM (2 s a battuta) con un levare di un quarto (0.5 s) prima di 1.0 s
@@ -134,6 +136,143 @@ test("Spartito: le parole sotto le note si scelgono prima di caricare (drawLyric
   }
 });
 
+test("serveRidisegno: solo se la larghezza è cambiata davvero (o mai disegnato)", () => {
+  assert.equal(serveRidisegno(800, 800), false);
+  assert.equal(serveRidisegno(800.4, 800), false); // arrotondamenti del layout
+  assert.equal(serveRidisegno(640, 800), true);
+  assert.equal(serveRidisegno(800, null), true);
+  assert.equal(serveRidisegno(0, 800), false);      // nascosto o fuori dalla pagina: OSMD non disegna
+});
+
+// OSMD che si carica davvero: conta i disegni
+function osmdContaDisegni() {
+  const stato = { disegni: 0, larghezza: 800 };
+  globalThis.document = {
+    createElement: () => ({
+      className: "", dataset: {}, remove() {},
+      get clientWidth() { return stato.larghezza; },
+    }),
+  };
+  globalThis.opensheetmusicdisplay = {
+    OpenSheetMusicDisplay: class {
+      constructor(_el, opzioni) { this.opzioni = opzioni; this.EngravingRules = {}; stato.opzioni = opzioni; }
+      async load() {
+        this.cursor = {
+          Iterator: { EndReached: true, moveToNextVisibleVoiceEntry() {} },
+          resetIterator() {}, show() {}, update() {}, cursorElement: null,
+        };
+      }
+      IsReadyToRender() { return true; }
+      render() { stato.disegni++; this.opzioni.onRender(); }
+      destroy() {}
+    },
+  };
+  return stato;
+}
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+const contenitoreFinto = () => ({ append() {}, scrollTo() {}, getBoundingClientRect: () => ({ top: 0 }) });
+
+test("Spartito nascosto (Testo): zoom e parole non ridisegnano; mostrato, un solo disegno", async () => {
+  const stato = osmdContaDisegni();
+  try {
+    const s = new Spartito(contenitoreFinto());
+    await s.carica("<x/>", battute);
+    assert.equal(stato.disegni, 1);
+    s.mostra(false);
+    s.zoom(2);
+    s.mostraParole(false);
+    stato.larghezza = 700;
+    s.suRidimensiona();
+    await pausa(400);
+    assert.equal(stato.disegni, 1);
+    s.mostra(true);
+    await pausa(20);
+    assert.equal(stato.disegni, 2);
+    s.mostra(true);
+    await pausa(20);
+    assert.equal(stato.disegni, 2); // niente da cambiare: niente disegno
+    s.chiudi();
+  } finally {
+    delete globalThis.document;
+    delete globalThis.opensheetmusicdisplay;
+  }
+});
+
+test("Spartito nascosto: se torna la stessa larghezza (mixer aperto e chiuso), nessun disegno", async () => {
+  const stato = osmdContaDisegni();
+  try {
+    const s = new Spartito(contenitoreFinto());
+    await s.carica("<x/>", battute);
+    s.mostra(false);
+    stato.larghezza = 500;
+    s.suRidimensiona();
+    stato.larghezza = 800;
+    s.suRidimensiona();
+    s.mostra(true);
+    await pausa(400);
+    assert.equal(stato.disegni, 1);
+    s.chiudi();
+  } finally {
+    delete globalThis.document;
+    delete globalThis.opensheetmusicdisplay;
+  }
+});
+
+test("Spartito visibile: più ridimensionamenti di fila danno un solo disegno, poi il cursore torna all'orologio", async () => {
+  const stato = osmdContaDisegni();
+  try {
+    let ora = 1.5;
+    const s = new Spartito(contenitoreFinto(), { orologio: () => ora });
+    await s.carica("<x/>", battute);
+    const tempi = [];
+    const aggiorna = s.aggiorna.bind(s);
+    s.aggiorna = (t) => { tempi.push(t); aggiorna(t); };
+    stato.larghezza = 600;
+    s.suRidimensiona();
+    stato.larghezza = 650;
+    s.suRidimensiona();
+    s.suRidimensiona();
+    assert.equal(stato.disegni, 1); // non subito
+    ora = 4.2;
+    await pausa(400);
+    assert.equal(stato.disegni, 2);
+    assert.deepEqual(tempi, [4.2]); // subito dopo il disegno, al tempo del lettore
+    s.chiudi();
+    stato.larghezza = 300;
+    s.suRidimensiona();
+    await pausa(400);
+    assert.equal(stato.disegni, 2); // chiuso: niente
+  } finally {
+    delete globalThis.document;
+    delete globalThis.opensheetmusicdisplay;
+  }
+});
+
+test("Spartito: mentre arriva un altro strumento il foglio vecchio non si ridisegna", async () => {
+  const stato = osmdContaDisegni();
+  try {
+    const s = new Spartito(contenitoreFinto());
+    await s.carica("<x/>", battute);
+    s.attendiCarica();
+    s.mostraParole(false);
+    s.zoom(2);
+    stato.larghezza = 600;
+    s.suRidimensiona();
+    s.mostra(true);
+    await pausa(400);
+    assert.equal(stato.disegni, 1);
+    await s.carica("<y/>", battute); // il nuovo si disegna, una volta
+    assert.equal(stato.disegni, 2);
+    assert.equal(stato.opzioni.drawLyrics, false);
+    s.svuota();
+    assert.equal(s.pronto, false);
+    s.chiudi();
+  } finally {
+    delete globalThis.document;
+    delete globalThis.opensheetmusicdisplay;
+  }
+});
+
 function finto(risposte) {
   const chiamate = [];
   globalThis.fetch = async (url, opz = {}) => {
@@ -160,7 +299,7 @@ test("api.spartito: errore del server in italiano", async () => {
 });
 
 test("api.battute: JSON delle battute", async () => {
-  const c = finto([{ stato: 200, corpo: { battute: [], metro: 4 } }]);
-  assert.deepEqual(await api.battute("x"), { battute: [], metro: 4 });
+  const c = finto([{ stato: 200, corpo: { battute: [] } }]);
+  assert.deepEqual(await api.battute("x"), { battute: [] });
   assert.equal(c[0].url, "/api/canzoni/x/spartito/battute");
 });

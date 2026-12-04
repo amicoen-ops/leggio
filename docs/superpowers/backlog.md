@@ -54,3 +54,14 @@ Raccolte alla chiusura del piano 1 (motore). In ordine di priorità.
 - Server: il limite di 200 MB si controlla solo dopo che Starlette ha ricevuto tutto il file; song.json rovinato dà errore 500 nel dettaglio.
 - Polling: se il primo controllo dopo un caricamento fallisce, l'aggiornamento non parte.
 - Test: playwright non è in un extra di pyproject; l'e2e usa attese fisse.
+
+## Dallo spartito (piano 2b, correzioni finali, 2026-12-04)
+
+- Do-Re-Mi non arriva allo spartito: gli accordi sopra il pentagramma restano in lettere (documentato). Per averli in italiano servirebbe passare `doremi` al MusicXML (`<harmony>` con testo libero).
+- Il server ricalcola MusicXML e battute a ogni richiesta (3,5 s per una canzone di 16 minuti): una cache in memoria per canzone, legata all'mtime di `song.json`.
+- Dentro una misura il cursore avanza in modo lineare, mentre la quantizzazione segue i battiti rilevati: con battiti irregolari la nota cambia qualche decina di ms prima o dopo (non si vede).
+- Cambiando strumento il foglio sparisce durante lettura e disegno del nuovo MusicXML (ora almeno non scorre più in modo animato dall'inizio): si potrebbe disegnare il nuovo in un foglio nascosto e poi scambiarli.
+- Il ridisegno di OSMD resta sincrono (0,4–0,9 s su un tablet medio): aprire il mixer in Spartito o Entrambi sul tablet, zoom, Spartito↔Entrambi e cambio di strumento possono far inciampare il correttore ScriptProcessor in HTTP a velocità ridotta. Si potrebbe rimandare il ridisegno alla pausa quando si suona sotto il 100%, o mettere il mixer sopra lo spartito invece che accanto.
+- Il MusicXML con un metro non scrivibile (5) dà ancora errore 500 se chiesto direttamente; la pagina non lo chiede più perché le battute sono vuote.
+- Test: un test e2e o unitario che fissi il levare in 6/8 al confine battute/OSMD (verificato a mano nelle revisioni).
+- Telefono in orizzontale: il titolo nella barra mostra circa 16 lettere; con titoli lunghi resta tagliato.

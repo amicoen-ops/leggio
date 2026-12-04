@@ -122,7 +122,7 @@ def test_rotta_battute(client):
     r = client.get("/api/canzoni/prova/spartito/battute")
     assert r.status_code == 200
     j = r.json()
-    assert j["metro"] == 4
+    assert "metro" not in j  # il client non lo usa
     assert [b["numero"] for b in j["battute"]] == [1]
     assert j["battute"][0]["inizio"] == 0.0 and j["battute"][0]["fine"] == 2.0
     assert j["battute"][0]["quarti"] == 4.0
@@ -137,4 +137,4 @@ def test_rotta_battute_canzone_senza_note(tmp_path):
     salva_json(song, d / "song.json")
     r = TestClient(crea_app(tmp_path)).get("/api/canzoni/muta/spartito/battute")
     assert r.status_code == 200
-    assert r.json() == {"battute": [], "metro": 4}
+    assert r.json() == {"battute": []}

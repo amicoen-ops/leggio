@@ -236,3 +236,63 @@ def test_ortografia_sensibile_in_minore_e_do_bemolle():
     assert _altezza(71, "Ebm").name == "C-"
     assert _altezza(68, "Am").name == "G#"
     assert _altezza(70, "F").name == "B-"
+
+
+def _otto_battute():
+    # 4/4 a 120 BPM (battito 0,5 s, battuta 2 s): una nota per battuta, 8 battute
+    note = [Nota(60, 2.0 * i, 2.0 * i + 1.0) for i in range(8)]
+    return _song(note)
+
+
+def test_tempi_battute_come_le_misure():
+    from leggio.spartito import tempi_battute
+    s = _otto_battute()
+    t = tempi_battute(s)
+    assert len(t) == musicxml(s, "concert").count("<measure ") == 8
+    assert [b["numero"] for b in t] == list(range(1, 9))
+    assert t[0]["inizio"] == 0.0 and t[0]["quarti"] == 4.0
+    for a, b in zip(t, t[1:]):
+        assert b["inizio"] > a["inizio"]
+        assert a["fine"] == pytest.approx(b["inizio"])
+    assert t[-1]["fine"] == pytest.approx(16.0)
+
+
+def test_tempi_battute_levare():
+    from leggio.spartito import tempi_battute
+    r = _ritmo()
+    r = Ritmo(r.bpm, r.beats, r.beats[2::4], 4)      # primo tempo forte a 1,0 s
+    s = _song([Nota(60, 0.5, 1.0), Nota(62, 1.0, 1.5), Nota(64, 1.5, 3.0)], ritmo=r)
+    t = tempi_battute(s)
+    assert t[0]["numero"] == 0 and t[0]["inizio"] == pytest.approx(0.5)
+    assert t[0]["fine"] == pytest.approx(1.0) and t[0]["quarti"] == 1.0
+    assert t[1]["numero"] == 1 and t[1]["inizio"] == pytest.approx(1.0)
+    assert len(t) == musicxml(s, "concert").count("<measure ")
+
+
+def test_tempi_battute_downbeat_negativo():
+    from leggio.spartito import tempi_battute
+    r = _ritmo()
+    r = Ritmo(r.bpm, [b - 1.0 for b in r.beats], [d - 1.0 for d in r.beats[::4]], 4)
+    t = tempi_battute(_song([Nota(60, -1.0, 0.0)], ritmo=r))
+    assert t[0]["numero"] == 1 and t[0]["inizio"] == pytest.approx(-1.0)
+
+
+def test_tempi_battute_6_8():
+    from leggio.spartito import tempi_battute
+    r = _ritmo(metro=6, bpm=180.0)      # croma = 1/3 s, battuta 2 s
+    t = tempi_battute(_song([Nota(60, 0.0, 1.0), Nota(62, 2.0, 3.0)], ritmo=r))
+    assert [b["quarti"] for b in t] == [3.0, 3.0]
+    assert t[0]["fine"] == pytest.approx(2.0)
+
+
+def test_tempi_battute_oltre_l_ultimo_battito():
+    from leggio.spartito import tempi_battute
+    r = Ritmo(120.0, [0.0, 0.5, 1.0, 1.5], [0.0], 4)      # un solo battuta di battiti
+    t = tempi_battute(_song([Nota(60, 0.0, 1.0), Nota(62, 2.0, 3.0)], ritmo=r))
+    assert len(t) == 2 and t[1]["inizio"] == pytest.approx(2.0)
+    assert t[1]["fine"] == pytest.approx(4.0)
+
+
+def test_tempi_battute_senza_note():
+    from leggio.spartito import tempi_battute
+    assert tempi_battute(_song([])) == []

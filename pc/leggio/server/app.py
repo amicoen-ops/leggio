@@ -75,6 +75,14 @@ def crea_app(cartella: Path | None = None, elabora=pipeline.elabora) -> FastAPI:
         return Response(spartito.musicxml(song, strumento),
                         media_type="application/vnd.recordare.musicxml+xml")
 
+    @app.get("/api/canzoni/{id}/spartito/battute")
+    def spartito_battute(id: str):
+        if trova(id) is None:
+            return _non_trovata()
+        song = libreria.carica(id, cartella_attuale())
+        return {"battute": spartito.tempi_battute(song),
+                "metro": spartito._metro_scritto(song)}
+
     @app.put("/api/canzoni/{id}/mixer")
     async def salva_mixer(id: str, richiesta: Request):
         percorso = trova(id)

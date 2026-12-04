@@ -12,7 +12,7 @@ from music21 import harmony, key, metadata, meter, note, stream, tempo, tie
 
 from .armonia import (STRUMENTI, _BEMOLLI, _DIESIS, _analizza_tonalita, _usa_bemolli,
                       tonalita_scritta, trasporta)
-from .melodia import _arrotonda, battute, quantizza, tempo_in_unita, unita_per_beat
+from .melodia import _arrotonda, _in_beat, battute, quantizza, tempo_in_unita, unita_per_beat
 from .modello import NotaQ, Song
 
 REGISTRO_SAX = (58, 89)     # estensione comoda scritta per i sax
@@ -132,6 +132,68 @@ def _spezza(inizio: Fraction, durata: Fraction, metro: int) -> list[Fraction]:
     return pezzi
 
 
+def _metro_scritto(song: Song) -> int:
+    return song.ritmo.metro if song.ritmo.metro in (3, 4, 6) else 4
+
+
+def _scomponi(song: Song, griglia: int):
+    """Scomposizione in misure condivisa da `musicxml` e `tempi_battute`.
+
+    Restituisce (note_q, gruppi, u, lung, levare): `gruppi` sono le note per
+    misura (levare = battuta 0 compreso), `u` le unità per battito, `lung` le
+    unità per battuta, `levare` le unità del levare (0 se assente)."""
+    metro = _metro_scritto(song)
+    u = unita_per_beat(griglia, metro)
+    note_q = quantizza(song.note, song.ritmo, griglia)
+    levare = sum(n.durata for n in note_q if n.battuta == 0)
+    return note_q, battute(note_q), u, u * metro, levare
+
+
+def _tempo_da_beat(b: float, beats: list[float], bpm: float) -> float:
+    """Inverso di `_in_beat`: posizione in battiti -> secondi, estrapolando col
+    passo del primo/ultimo intervallo (o 60/bpm con un solo battito)."""
+    n = len(beats)
+    if n == 1:
+        return beats[0] + b * 60.0 / bpm
+    if b < 0:
+        return beats[0] + b * (beats[1] - beats[0])
+    if b > n - 1:
+        return beats[-1] + (b - (n - 1)) * (beats[-1] - beats[-2])
+    i = min(int(b), n - 2)
+    return beats[i] + (b - i) * (beats[i + 1] - beats[i])
+
+
+def tempi_battute(song: Song, griglia: int | None = None) -> list[dict]:
+    """Una voce per misura del MusicXML, nello stesso ordine e con lo stesso numero:
+    {"numero", "inizio", "fine", "quarti"} (secondi della canzone, durata in semiminime).
+
+    Gli inizi seguono i battiti rilevati come `quantizza` (anche prima del primo
+    battito, con tempi negativi). Oltre l'ultimo battito si estrapola col passo
+    dell'ultimo intervallo fra battiti. Nessuna nota: lista vuota."""
+    griglia = griglia or song.griglia
+    metro = _metro_scritto(song)
+    note_q, gruppi, u, lung, levare = _scomponi(song, griglia)
+    if not gruppi:
+        return []
+    r = song.ritmo
+    d0 = r.downbeats[0] if r.downbeats else r.beats[0]
+    k0 = _arrotonda(float(_in_beat(d0, r.beats, r.bpm)))
+    quarti_beat = Fraction(1, 2) if metro == 6 else Fraction(1)
+    ql_unita = quarti_beat / u
+
+    def tempo(x: int) -> float:
+        return float(_tempo_da_beat(x / u + k0, r.beats, r.bpm))
+
+    voci = []
+    for g in gruppi:
+        numero = g[0].battuta
+        x0 = -levare if numero == 0 else (numero - 1) * lung
+        x1 = 0 if numero == 0 else x0 + lung
+        voci.append({"numero": numero, "inizio": tempo(x0), "fine": tempo(x1),
+                     "quarti": float(ql_unita * (x1 - x0))})
+    return voci
+
+
 def musicxml(song: Song, strumento: str, griglia: int | None = None) -> str:
     """Spartito MusicXML (stringa UTF-8) della melodia, trasportato per `strumento`.
 
@@ -146,20 +208,17 @@ def musicxml(song: Song, strumento: str, griglia: int | None = None) -> str:
     griglia = griglia or song.griglia
     semitoni = STRUMENTI[strumento]
     dest = tonalita_scritta(song.tonalita, semitoni)
-    metro = song.ritmo.metro if song.ritmo.metro in (3, 4, 6) else 4
-    u = unita_per_beat(griglia, metro)
-    lung = u * metro
+    metro = _metro_scritto(song)
+    note_q, gruppi, u, lung, levare = _scomponi(song, griglia)
     quarti_beat = Fraction(1, 2) if metro == 6 else Fraction(1)
     ql_unita = quarti_beat / u
     bar_ql = quarti_beat * metro
 
-    note_q = quantizza(song.note, song.ritmo, griglia)
     ottava = 0
     if strumento in _STRUMENTI_CON_OTTAVA:
         ottava = ottava_per_sax([n.midi + semitoni for n in note_q if n.midi is not None])
     delta = semitoni + 12 * ottava
 
-    levare = sum(n.durata for n in note_q if n.battuta == 0)
     ql_levare = ql_unita * levare
 
     def assoluta(n: NotaQ) -> int:
@@ -187,7 +246,7 @@ def musicxml(song: Song, strumento: str, griglia: int | None = None) -> str:
     misure: list[tuple[int, int, stream.Measure]] = []       # (unità iniziale, lunghezza, misura)
     pezzi_nota: list[tuple[note.Note, bool]] = []            # (nota, legata alla successiva)
     indice = 0
-    for gruppo in battute(note_q):
+    for gruppo in gruppi:
         numero = gruppo[0].battuta
         m = stream.Measure(number=numero)
         if not parte.elements:      # la prima misura porta chiave, armatura, metro, tempo

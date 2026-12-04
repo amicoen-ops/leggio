@@ -37,6 +37,25 @@ export function vista(id, strumento, doremi) {
   return chiedi(`/api/canzoni/${enc(id)}/vista${s ? "?" + s : ""}`);
 }
 
+export const battute = (id) => chiedi(`/api/canzoni/${enc(id)}/spartito/battute`);
+
+// MusicXML già trasportato per lo strumento, come testo.
+export async function spartito(id, strumento) {
+  const url = `/api/canzoni/${enc(id)}/spartito?strumento=${enc(strumento || "concert")}`;
+  let r;
+  try {
+    r = await fetch(url);
+  } catch {
+    throw new Error("Server non raggiungibile");
+  }
+  if (!r.ok) {
+    let corpo = null;
+    try { corpo = await r.json(); } catch { /* corpo non JSON */ }
+    throw new Error(messaggio(r.status, corpo));
+  }
+  return r.text();
+}
+
 export function salvaMixer(id, volumi) {
   return chiedi(`/api/canzoni/${enc(id)}/mixer`, {
     method: "PUT",

@@ -1,0 +1,235 @@
+// Spartito della melodia con OpenSheetMusicDisplay (OSMD) e un cursore che segue l'audio.
+//
+// Il MusicXML arriva dal server già trasportato; i tempi delle misure (in secondi,
+// nello stesso ordine delle misure del MusicXML, levare compreso) da
+// GET /api/canzoni/{id}/spartito/battute. Il cursore si muove solo quando cambia la
+// fermata (la nota o la pausa sotto il cursore): a ogni fotogramma `aggiorna(t)` fa
+// una ricerca binaria e un confronto, niente DOM.
+//
+// OSMD è un file UMD (www/vendor/opensheetmusicdisplay/): non si può importare come
+// modulo ES, quindi si carica una volta con un <script> classico, che definisce
+// window.opensheetmusicdisplay.
+
+const URL_OSMD = new URL("../vendor/opensheetmusicdisplay/opensheetmusicdisplay.min.js", import.meta.url);
+
+const COLORE_MUSICA = "#e8edf3";
+const COLORE_ACCORDI = "#ffd21e";
+const COLORE_CURSORE = "#33e1ff";
+const ZOOM_PREDEFINITO = 1.4; // grande: leggibile a un metro sul tablet
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 3;
+const ALTO = 0.12;       // il sistema corrente sta a questa frazione dell'altezza visibile
+const EPS = 1e-6;        // in quarti: una nota che comincia ora è già cominciata
+
+// --- funzioni pure
+
+// Misura al tempo t (secondi): { indice, frazione } con inizio ≤ t < fine e la
+// frazione trascorsa della misura (0..1). Prima della prima misura { 0, 0 }, dopo
+// l'ultima l'ultima misura con frazione 1. Nessuna misura: null.
+export function posizioneBattuta(battute, t) {
+  if (!battute || !battute.length) return null;
+  if (t < battute[0].inizio) return { indice: 0, frazione: 0 };
+  const ultima = battute.length - 1;
+  if (t >= battute[ultima].fine) return { indice: ultima, frazione: 1 };
+  let lo = 0, hi = ultima; // ultima misura con inizio ≤ t
+  while (lo < hi) {
+    const m = (lo + hi + 1) >> 1;
+    if (battute[m].inizio <= t) lo = m; else hi = m - 1;
+  }
+  const b = battute[lo];
+  const durata = b.fine - b.inizio;
+  const frazione = durata > 0 ? Math.min(1, Math.max(0, (t - b.inizio) / durata)) : 0;
+  return { indice: lo, frazione };
+}
+
+// Indice dell'ultima nota della misura che è già cominciata: tempiNote in quarti
+// dall'inizio della misura, in ordine. Nessuna nota cominciata (o nessuna nota): 0.
+export function indiceNotaInBattuta(tempiNote, frazione, quarti) {
+  const ora = frazione * quarti + EPS;
+  let k = 0;
+  for (let i = 0; i < tempiNote.length; i++) {
+    if (tempiNote[i] <= ora) k = i; else break;
+  }
+  return k;
+}
+
+// Fermata del cursore (contando dall'inizio dello spartito) al tempo t.
+// `fermate[m]` sono i tempi in quarti delle fermate della misura m, nell'ordine in
+// cui il cursore le visita; m è l'indice nella lista delle battute (il levare è 0).
+// Una misura senza fermate tiene l'ultima fermata prima. Nessuna misura: null.
+export function indiceFermata(fermate, battute, t) {
+  const pos = posizioneBattuta(battute, t);
+  if (!pos) return null;
+  let prima = 0;
+  for (let m = 0; m < pos.indice && m < fermate.length; m++) prima += fermate[m].length;
+  const qui = fermate[pos.indice] || [];
+  if (!qui.length) return Math.max(0, prima - 1);
+  return prima + indiceNotaInBattuta(qui, pos.frazione, battute[pos.indice].quarti);
+}
+
+// --- OSMD
+
+let promessaOsmd = null;
+
+function caricaOsmd() {
+  if (globalThis.opensheetmusicdisplay) return Promise.resolve(globalThis.opensheetmusicdisplay);
+  if (!promessaOsmd) {
+    promessaOsmd = new Promise((risolvi, rifiuta) => {
+      const s = document.createElement("script");
+      s.src = URL_OSMD.href;
+      s.onload = () => risolvi(globalThis.opensheetmusicdisplay);
+      s.onerror = () => {
+        promessaOsmd = null;
+        s.remove();
+        rifiuta(new Error("Impossibile caricare il disegno dello spartito"));
+      };
+      document.head.append(s);
+    });
+  }
+  return promessaOsmd;
+}
+
+export class Spartito {
+  constructor(contenitore) {
+    this.contenitore = contenitore; // l'elemento che scorre
+    this.foglio = document.createElement("div");
+    this.foglio.className = "spartito-foglio";
+    contenitore.append(this.foglio);
+    this.osmd = null;
+    this.battute = [];
+    this.fermate = [];        // tempi in quarti delle fermate, per misura
+    this.corrente = -1;       // fermata sotto il cursore
+    this.ultimoT = null;
+    this.alto = null;         // posizione del cursore dell'ultimo scorrimento
+    this.livello = ZOOM_PREDEFINITO;
+    this.chiuso = false;
+    this.generazione = 0;     // un carica() più nuovo annulla quelli prima
+  }
+
+  get pronto() {
+    return !!this.osmd && this.fermate.length > 0;
+  }
+
+  // Disegna il MusicXML (testo) con i tempi delle misure. Si può richiamare per
+  // cambiare strumento: il cursore torna al tempo dell'ultimo aggiorna().
+  async carica(xml, battute) {
+    const gen = ++this.generazione;
+    const libreria = await caricaOsmd();
+    if (this.chiuso || gen !== this.generazione) return;
+    this.distruggiOsmd();
+    this.battute = battute || [];
+    const osmd = new libreria.OpenSheetMusicDisplay(this.foglio, {
+      backend: "svg",
+      autoResize: true,
+      followCursor: false,
+      drawTitle: false,
+      drawSubtitle: false,
+      drawComposer: false,
+      drawLyricist: false,
+      drawCredits: false,
+      drawPartNames: false,
+      drawMeasureNumbers: true,
+      drawMeasureNumbersOnlyAtSystemStart: true,
+      defaultColorMusic: COLORE_MUSICA,
+      defaultColorLabel: COLORE_MUSICA,
+      defaultColorTitle: COLORE_MUSICA,
+      cursorsOptions: [{ type: 0, color: COLORE_CURSORE, alpha: 0.5, follow: false }],
+      onRender: () => this.dopoDisegno(),
+    });
+    osmd.EngravingRules.DefaultColorChordSymbol = COLORE_ACCORDI; // prima di load: i simboli si creano lì
+    this.osmd = osmd;
+    try {
+      await osmd.load(xml);
+    } catch (e) {
+      if (this.chiuso || gen !== this.generazione) return; // annullato da chiudi() o da un carica() più nuovo
+      throw e;
+    }
+    if (this.chiuso || gen !== this.generazione) return;
+    osmd.Zoom = this.livello;
+    osmd.render();
+    this.fermate = this.leggiFermate();
+    osmd.cursor.show();
+    this.corrente = 0;
+    this.alto = null;
+    if (this.ultimoT !== null) this.aggiorna(this.ultimoT);
+    else this.scorri();
+  }
+
+  // Tempi (in quarti dall'inizio misura) di ogni fermata del cursore, per misura.
+  leggiFermate() {
+    const cursore = this.osmd.cursor;
+    const fermate = this.battute.map(() => []);
+    cursore.resetIterator();
+    const it = cursore.Iterator;
+    while (!it.EndReached) {
+      const m = it.CurrentMeasureIndex;
+      if (fermate[m]) fermate[m].push(it.CurrentRelativeInMeasureTimestamp.RealValue * 4);
+      it.moveToNextVisibleVoiceEntry(false);
+    }
+    cursore.resetIterator();
+    return fermate;
+  }
+
+  // Muove il cursore al tempo t (secondi); tocca il DOM solo se cambia la fermata.
+  aggiorna(t) {
+    this.ultimoT = t;
+    if (!this.pronto) return;
+    const k = indiceFermata(this.fermate, this.battute, t);
+    if (k === null || k === this.corrente) return;
+    const cursore = this.osmd.cursor;
+    let passi = k - this.corrente;
+    if (passi < 0) { // indietro: si riparte dall'inizio
+      cursore.resetIterator();
+      passi = k;
+    }
+    const it = cursore.Iterator;
+    for (let i = 0; i < passi && !it.EndReached; i++) it.moveToNextVisibleVoiceEntry(false);
+    this.corrente = k;
+    cursore.update();
+    this.scorri();
+  }
+
+  // Porta il sistema del cursore nella parte alta, solo se il cursore ha cambiato riga.
+  scorri() {
+    const el = this.osmd && this.osmd.cursor && this.osmd.cursor.cursorElement;
+    if (!el || el.style.display === "none") return;
+    const c = this.contenitore;
+    const y = el.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop;
+    if (this.alto !== null && Math.abs(y - this.alto) < 1) return;
+    this.alto = y;
+    c.scrollTo({ top: Math.max(0, y - c.clientHeight * ALTO), behavior: "smooth" });
+  }
+
+  dopoDisegno() {
+    // dopo un nuovo disegno (zoom, larghezza cambiata) il cursore va rimesso a posto
+    if (!this.pronto) return;
+    this.osmd.cursor.update();
+    this.alto = null;
+    this.scorri();
+  }
+
+  // Imposta lo zoom (1 = grandezza normale di OSMD) e ridisegna; restituisce quello usato.
+  zoom(fattore) {
+    const z = Number(fattore);
+    if (!Number.isFinite(z)) return this.livello;
+    this.livello = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+    if (this.osmd && this.osmd.IsReadyToRender()) {
+      this.osmd.Zoom = this.livello;
+      this.osmd.render(); // onRender rimette il cursore
+    }
+    return this.livello;
+  }
+
+  distruggiOsmd() {
+    if (this.osmd) this.osmd.destroy();
+    this.osmd = null;
+    this.fermate = [];
+    this.corrente = -1;
+  }
+
+  chiudi() {
+    this.chiuso = true;
+    this.distruggiOsmd();
+    this.foglio.remove();
+  }
+}

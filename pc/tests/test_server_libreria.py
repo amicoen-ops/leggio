@@ -102,6 +102,24 @@ def test_cartella_da_variabile(monkeypatch, tmp_path):
     assert c == tmp_path / "x" / "canzoni" and c.is_dir()
 
 
+def test_cartella_nei_documenti_veri(monkeypatch, tmp_path):
+    # su Windows i Documenti possono essere spostati (OneDrive): si chiede la cartella vera
+    monkeypatch.delenv("LEGGIO_CANZONI", raising=False)
+    monkeypatch.setattr(libreria, "_cartella_documenti", lambda: tmp_path / "OneDrive" / "Documenti")
+    c = libreria.cartella_canzoni()
+    assert c == tmp_path / "OneDrive" / "Documenti" / "Leggio" / "canzoni" and c.is_dir()
+
+
+def test_documenti_non_creabili_ripiego_nella_home(monkeypatch, tmp_path):
+    monkeypatch.delenv("LEGGIO_CANZONI", raising=False)
+    bloccato = tmp_path / "file"
+    bloccato.write_text("non una cartella")
+    monkeypatch.setattr(libreria, "_cartella_documenti", lambda: bloccato / "Documents")
+    monkeypatch.setattr(libreria.Path, "home", classmethod(lambda cls: tmp_path / "home"))
+    c = libreria.cartella_canzoni()
+    assert c == tmp_path / "home" / "Leggio" / "canzoni" and c.is_dir()
+
+
 def test_ip_lan_ripiego(monkeypatch):
     class Rotto:
         def __init__(self, *a, **k):

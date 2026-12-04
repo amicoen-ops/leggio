@@ -106,13 +106,17 @@ def _server(args) -> int:
     import uvicorn
 
     from .server.app import crea_app
+    from .server.libreria import cartella_canzoni
 
+    cartella = cartella_canzoni()
     indirizzo = f"http://{_ip_lan()}:{args.porta}"
+    print(f"Libreria delle canzoni: {cartella}")
+    print(f"Sul PC apri: http://localhost:{args.porta}")
     print(f"Apri sul tablet: {indirizzo}")
     codice = qrcode.QRCode(border=1)
     codice.add_data(indirizzo)
     codice.print_ascii()
-    uvicorn.run(crea_app(), host="0.0.0.0", port=args.porta)
+    uvicorn.run(crea_app(cartella), host="0.0.0.0", port=args.porta)
     return 0
 
 

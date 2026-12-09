@@ -22,7 +22,10 @@ from leggio.server.app import crea_app
 
 pytestmark = pytest.mark.e2e
 
-CHROMIUM = "/opt/pw-browsers/chromium"
+CHROMIUM = os.environ.get("LEGGIO_CHROMIUM", "/opt/pw-browsers/chromium")
+# la guida con tour iniziale si prova in test_e2e_modifica.py: qui è già «vista»
+GUIDA_VISTA = ("try { localStorage.setItem('leggio.guida.libreria', '1');"
+               " localStorage.setItem('leggio.guida.suona', '1'); } catch (e) {}")
 SR = 22050
 DURATA = 20.0
 
@@ -104,6 +107,7 @@ def test_percorso_completo(server, tmp_path):
             args=["--autoplay-policy=no-user-gesture-required"])
         ctx = browser.new_context(viewport={"width": 1180, "height": 820},
                                   device_scale_factor=2)
+        ctx.add_init_script(GUIDA_VISTA)  # la guida iniziale coprirebbe i clic
         pag = ctx.new_page()
         errori = []
         pag.on("pageerror", lambda e: errori.append(str(e)))
@@ -184,6 +188,7 @@ def test_telefono_e_mixer_accanto(server, tmp_path):
 
         def apri(viewport, **opzioni):
             ctx = browser.new_context(viewport=viewport, **opzioni)
+            ctx.add_init_script(GUIDA_VISTA)
             pag = ctx.new_page()
             errori = []
             pag.on("pageerror", lambda e: errori.append(str(e)))
@@ -245,6 +250,7 @@ def test_telefono_e_mixer_accanto(server, tmp_path):
 
 def _apri_suona(browser, server, viewport, **opzioni):
     ctx = browser.new_context(viewport=viewport, **opzioni)
+    ctx.add_init_script(GUIDA_VISTA)
     pag = ctx.new_page()
     errori = []
     pag.on("pageerror", lambda e: errori.append(str(e)))
@@ -401,6 +407,7 @@ def test_spartito(server, tmp_path):
 
         # melodia vuota: al posto dello spartito un messaggio
         ctx = browser.new_context(viewport={"width": 1180, "height": 820})
+        ctx.add_init_script(GUIDA_VISTA)
         ctx.route("**/spartito/battute", lambda r: r.fulfill(
             status=200, content_type="application/json", body='{"battute": []}'))
         pag = ctx.new_page()

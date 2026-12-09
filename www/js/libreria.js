@@ -1,5 +1,6 @@
 // Vista libreria: elenco canzoni, caricamento, lavori in elaborazione.
 import * as api from "./api.js";
+import { avviaGuida, guidaLibreria } from "./guida.js";
 import { passoPolling, continuaDopoErrore } from "./lavori.js";
 
 export function formattaDurata(s) {
@@ -30,7 +31,12 @@ export function mostraLibreria(contenitore) {
   let viste = new Set();
 
   contenitore.innerHTML = "";
+  const testa = el("div", "testa-libreria");
   const titolo = el("h1", null, "Leggio");
+  const tGuida = el("button", "tasto", "Guida");
+  tGuida.type = "button";
+  tGuida.addEventListener("click", () => avviaGuida(guidaLibreria(contenitore), true));
+  testa.append(titolo, tGuida);
   const avviso = el("p", "avviso");
   avviso.hidden = true;
   const mostraErrore = (e) => { avviso.textContent = e.message; avviso.hidden = false; };
@@ -88,7 +94,8 @@ export function mostraLibreria(contenitore) {
   const sezLavori = el("section", "lavori");
   sezLavori.hidden = true;
   const elenco = el("section", "elenco");
-  contenitore.append(titolo, avviso, form, sezLavori, elenco);
+  contenitore.append(testa, avviso, form, sezLavori, elenco);
+  avviaGuida(guidaLibreria(contenitore)); // solo la prima volta
 
   function disegnaCanzoni(canzoni) {
     elenco.innerHTML = "";

@@ -56,6 +56,20 @@ export async function spartito(id, strumento) {
   return r.text();
 }
 
+// Modalità Modifica: { op, strumento, ... } (vedi pc/leggio/modifica.py)
+export function modifica(id, richiesta) {
+  return chiedi(`/api/canzoni/${enc(id)}/modifica`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(richiesta),
+  });
+}
+
+export const ripristina = (id) => chiedi(`/api/canzoni/${enc(id)}/ripristina`, { method: "POST" });
+
+export const impostazioniSpartito = (id, strumento) =>
+  chiedi(`/api/canzoni/${enc(id)}/spartito/impostazioni?strumento=${enc(strumento || "concert")}`);
+
 export function salvaMixer(id, volumi) {
   return chiedi(`/api/canzoni/${enc(id)}/mixer`, {
     method: "PUT",

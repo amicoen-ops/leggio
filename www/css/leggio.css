@@ -210,7 +210,12 @@ main.vista-suona { max-width: none; padding: 0; gap: 0; height: 100vh; height: 1
   .apri .titolo { font-size: 22px; }
   .apri .durata { font-size: 20px; }
   .canzone .tasto { padding: 0 12px; font-size: 19px; }
-  .barra { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ind tit mix" "sce sce dor" "mod mod mod"; gap: 6px 8px; padding: 6px 8px; }
+  .barra { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "ind tit mix alt" "sce sce sce dor" "mod mod mod mod"; gap: 6px 8px; padding: 6px 8px; }
+  .barra .apri-altro { grid-area: alt; }
+  .pannello-modifica { padding: 6px 8px; gap: 6px 10px; }
+  .guida-modifica { font-size: 18px; }
+  .finestra-box { padding: 14px; }
+
   .barra .indietro { grid-area: ind; font-size: 32px; padding: 0 12px; }
   .barra .titolo { grid-area: tit; font-size: 22px; min-width: 0; }
   .barra .apri-mixer { grid-area: mix; }
@@ -257,6 +262,9 @@ main.vista-suona { max-width: none; padding: 0; gap: 0; height: 100vh; height: 1
   .righe { padding: 6px 0; min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
   .riga { display: none; font-size: 26px; padding: 4px 12px; margin: 2px 0; row-gap: 2px; }
   .riga.corrente, .riga.prima, .riga.dopo { display: flex; }
+  .in-modifica .testo { overflow-y: auto; }
+  .in-modifica .righe { display: block; padding: 6px 0 40vh; }
+  .in-modifica .riga { display: flex; }
   .riga.prima, .riga.dopo { font-size: 22px; }
   .comandi { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 4px 12px 6px; gap: 4px 12px; }
   .comandi .nota { flex-basis: 100%; font-size: 15px; }
@@ -281,4 +289,112 @@ main.vista-suona { max-width: none; padding: 0; gap: 0; height: 100vh; height: 1
   .canale .muto { min-height: 44px; }
   .testa-mixer h2 { font-size: 22px; }
   .testa-mixer .tasto { min-height: 44px; }
+}
+
+/* --- Menu «⋯» della vista Suona --- */
+.barra { position: relative; }
+.apri-altro { font-size: 28px; min-width: 56px; padding: 0 12px; }
+.menu-altro {
+  position: absolute; right: 12px; top: calc(100% - 4px); z-index: 6; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; background: var(--pannello); border: 1px solid var(--bordo); border-radius: 14px; box-shadow: 0 10px 30px #0009;
+}
+.menu-altro .tasto { justify-content: flex-start; text-align: left; text-decoration: none; display: flex; align-items: center; }
+
+/* --- Modalità Modifica --- */
+.pannello-modifica {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 16px;
+  background: #2a2410; border-bottom: 2px solid var(--accento);
+}
+.guida-modifica { flex: 1 1 260px; margin: 0; font-size: 20px; color: var(--accento); }
+.guida-modifica.attesa { color: var(--ciano); }
+.gruppo-modifica { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.etichetta-modifica { opacity: .75; font-size: 18px; }
+.ottava { display: flex; align-items: center; gap: 6px; }
+.valore-ottava { min-width: 72px; text-align: center; font: 600 20px "Oxanium", system-ui, sans-serif; color: var(--ciano); }
+.pannello-modifica .tasto { min-height: 48px; }
+.in-modifica .riga { opacity: .85; }
+.in-modifica .riga.corrente { opacity: 1; }
+.in-modifica .parola, .in-modifica .battuta { cursor: pointer; border-radius: 8px; }
+.in-modifica .parola:hover, .in-modifica .battuta:hover { background: #ffd21e22; }
+.in-modifica .parola .accordo, .in-modifica .battuta { outline: 1px dashed #ffd21e88; outline-offset: 2px; border-radius: 4px; }
+
+/* finestre sopra la pagina (accordi, testo, conferme) */
+.finestra { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 12px; background: #000a; }
+.finestra-box {
+  width: min(720px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+  padding: 20px 24px; background: var(--pannello); border: 1px solid var(--bordo); border-radius: 18px;
+}
+.finestra-box h2 { margin: 0; }
+.finestra-box p { margin: 0; }
+.finestra.occupata .finestra-box { opacity: .6; pointer-events: none; }
+.attuale { font-size: 20px; opacity: .8; }
+.griglia-accordi { display: grid; gap: 8px; }
+.griglia-accordi.radici { grid-template-columns: repeat(6, 1fr); }
+.griglia-accordi.tipi { grid-template-columns: repeat(5, 1fr); }
+.griglia-accordi .tasto { min-width: 0; padding: 0 4px; font: 600 20px "Oxanium", system-ui, sans-serif; }
+.griglia-accordi [aria-pressed="true"], .finestra [aria-pressed="true"] { background: var(--accento); color: #14171c; border-color: var(--accento); }
+.anteprima-accordo { font: 600 28px "Oxanium", system-ui, sans-serif; color: var(--accento); }
+.piede-finestra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.casella-testo {
+  width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--bordo);
+  background: var(--sfondo); color: var(--testo); font: 600 26px "Rajdhani", system-ui, sans-serif;
+}
+.nota-finestra { font-size: 17px; opacity: .75; }
+
+/* --- Guida con tour iniziale --- */
+.guida { position: fixed; inset: 0; z-index: 30; background: #0008; }
+.fumetto {
+  position: fixed; width: min(440px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 10px;
+  padding: 18px 20px; background: var(--pannello); border: 2px solid var(--ciano); border-radius: 16px; box-shadow: 0 12px 40px #000c;
+}
+.fumetto h2 { margin: 0; font-size: 24px; }
+.fumetto p { margin: 0; font-size: 19px; line-height: 1.35; }
+.fumetto .conta { flex: 1; opacity: .7; font-size: 16px; white-space: nowrap; }
+.evidenziato-guida { position: relative; z-index: 31; outline: 3px solid var(--ciano); outline-offset: 3px; border-radius: 12px; background-color: var(--pannello); }
+.testa-libreria { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+/* --- Stampa: foglio bianco, inchiostro nero --- */
+main.vista-stampa { max-width: none; padding: 0; gap: 0; }
+.barra-stampa { position: sticky; top: 0; z-index: 2; }
+.scelta.senza-ukulele .tasto:last-child { display: none; }
+.scelta.senza-ukulele .tasto:nth-last-child(2) { border-radius: 0 12px 12px 0; }
+.nota-stampa { margin: 12px 16px 0; font-size: 18px; opacity: .8; }
+.vista-stampa > .avviso { margin: 12px 16px; }
+.foglio {
+  width: min(210mm, calc(100vw - 24px)); margin: 16px auto 40px; padding: 14mm 12mm; box-sizing: border-box;
+  background: #fff; color: #111; border-radius: 4px; box-shadow: 0 6px 30px #0008;
+}
+.testa-foglio { text-align: center; margin-bottom: 8mm; }
+.testa-foglio h1 { margin: 0; color: #111; font: 600 26pt "Oxanium", system-ui, sans-serif; }
+.testa-foglio .artista { margin: 2mm 0 0; font-size: 14pt; }
+.testa-foglio .dettagli { margin: 1mm 0 0; font-size: 11pt; color: #444; }
+.canzoniere { font: 600 15pt/1.15 "Rajdhani", system-ui, sans-serif; }
+.riga-stampa { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: .3em; margin: 0 0 3mm; break-inside: avoid; }
+.riga-stampa .accordo { color: #111; font: 700 .8em/1.2 "Oxanium", system-ui, sans-serif; }
+.riga-stampa.strumentale .giro { color: #111; font: 700 .9em "Oxanium", system-ui, sans-serif; white-space: pre-wrap; }
+.diagrammi-stampa { display: flex; flex-wrap: wrap; justify-content: center; gap: 4mm 6mm; margin-bottom: 8mm; break-inside: avoid; }
+.foglio .diagramma .nome-accordo { color: #111; font-size: 13pt; }
+.foglio .diagramma svg { width: 22mm; }
+.foglio .diagramma .traversa, .foglio .diagramma .corda, .foglio .diagramma .capotasto { stroke: #111; }
+.foglio .diagramma .pallino { fill: #111; }
+.foglio .diagramma .vuota { stroke: #111; }
+.foglio .diagramma .primo-tasto { fill: #111; }
+.spartito-stampa { min-height: 40mm; }
+
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body { background: #fff !important; }
+  main.vista-stampa { padding: 0; }
+  .barra-stampa, .nota-stampa, .vista-stampa > .avviso { display: none !important; }
+  .foglio { width: auto; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }
+}
+
+/* telefono in verticale: griglia degli accordi più stretta (dopo le regole generali) */
+@media (max-width: 600px) {
+  .griglia-accordi.radici { grid-template-columns: repeat(4, 1fr); }
+  .griglia-accordi.tipi { grid-template-columns: repeat(3, 1fr); }
+  .griglia-accordi .tasto { font-size: 18px; min-height: 48px; }
+  .piede-finestra .tasto { flex: 1 1 auto; }
+  .anteprima-accordo { font-size: 24px; }
+  .menu-altro { right: 8px; left: 8px; }
 }

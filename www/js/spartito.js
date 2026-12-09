@@ -96,7 +96,7 @@ export function serveRidisegno(larghezza, larghezzaDisegno) {
 
 let promessaOsmd = null;
 
-function caricaOsmd() {
+export function caricaOsmd() {
   if (globalThis.opensheetmusicdisplay) return Promise.resolve(globalThis.opensheetmusicdisplay);
   if (!promessaOsmd) {
     promessaOsmd = new Promise((risolvi, rifiuta) => {

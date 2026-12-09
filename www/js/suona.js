@@ -11,6 +11,8 @@ import { creaMixer } from "./mixer.js";
 import { diagrammaUkulele } from "./ukulele-svg.js";
 import { creaSchermoAcceso } from "./schermo.js";
 import { Spartito } from "./spartito.js";
+import { creaModifica } from "./modifica.js";
+import { avviaGuida, chiudiGuida, guidaVista } from "./guida.js";
 
 const STRUMENTI = [
   ["concert", "Concert"], ["sib", "Si♭"], ["mib", "Mi♭"], ["ukulele", "Ukulele"],
@@ -59,9 +61,12 @@ export function accordoCorrenteESuccessivo(accordi, t) {
 // Modalità da mostrare davvero: sul telefono in orizzontale (alto al massimo 500 px)
 // non c'è posto per due cose, quindi «Entrambi» diventa «Spartito».
 // Una modalità sconosciuta vale «Testo».
-export function modalitaEffettiva(modalita, larghezza, altezza) {
+export function modalitaEffettiva(modalita, larghezza, altezza, inModifica = false) {
   if (!MODALITA.some(([k]) => k === modalita)) return "testo";
-  if (modalita === "entrambi" && altezza <= ALTEZZA_TELEFONO_ORIZZONTALE) return "spartito";
+  const basso = altezza <= ALTEZZA_TELEFONO_ORIZZONTALE;
+  // in Modifica il testo serve sempre (si toccano le parole)
+  if (inModifica && modalita === "spartito") return basso ? "testo" : "entrambi";
+  if (modalita === "entrambi" && basso) return inModifica ? "testo" : "spartito";
   return modalita;
 }
 
@@ -172,6 +177,7 @@ export function mostraSuona(contenitore, id) {
       for (const x of tastiStrumento) premuto(x, x === b);
       caricaVista();
       if (modoMostrato !== "testo") preparaSpartito();
+      if (modifica) modifica.cambiaStrumento();
     });
     scelta.append(b);
     return b;
@@ -202,7 +208,25 @@ export function mostraSuona(contenitore, id) {
     sceltaModo.append(b);
     return b;
   });
-  barra.append(indietro, titolo, sceltaModo, scelta, tDoremi, tMixer);
+  const tAltro = tasto("⋯", "apri-altro", "Altro: Modifica, Stampa, Guida");
+  tAltro.setAttribute("aria-haspopup", "true");
+  tAltro.setAttribute("aria-expanded", "false");
+  const menuAltro = el("div", "menu-altro");
+  menuAltro.hidden = true;
+  const tModifica = tasto("Modifica accordi e testo");
+  tModifica.disabled = true;
+  const tStampa = el("a", "tasto", "Stampa / PDF");
+  tStampa.href = `#/stampa/${encodeURIComponent(id)}`;
+  const tGuida = tasto("Guida");
+  menuAltro.append(tModifica, tStampa, tGuida);
+  const mostraMenu = (si) => {
+    menuAltro.hidden = !si;
+    tAltro.setAttribute("aria-expanded", String(si));
+  };
+  tAltro.addEventListener("click", (e) => { e.stopPropagation(); mostraMenu(menuAltro.hidden); });
+  const chiudiMenu = (e) => { if (!menuAltro.hidden && !menuAltro.contains(e.target)) mostraMenu(false); };
+  document.addEventListener("click", chiudiMenu);
+  barra.append(indietro, titolo, sceltaModo, scelta, tDoremi, tMixer, tAltro, menuAltro);
 
   // Testo e riquadri
   const corpo = el("div", "corpo");
@@ -271,6 +295,8 @@ export function mostraSuona(contenitore, id) {
   comandi.append(riga1, tasti, notaIntonazione);
 
   radice.append(barra, avviso, corpo, comandi);
+  barra.after(el("div")); // posto del pannello di Modifica (sostituito quando la canzone arriva)
+  const postoPannello = barra.nextElementSibling;
   contenitore.append(radice);
 
   const mostraErrore = (e) => { avviso.textContent = e.message; avviso.hidden = false; };
@@ -285,28 +311,42 @@ export function mostraSuona(contenitore, id) {
     righeBox.textContent = "";
     righeEl = [];
     paroleEl = [];
-    for (const riga of vista.righe) {
+    vista.righe.forEach((riga, ir) => {
       const r = htmlRiga(riga);
       const d = el("div", "riga");
       const parole = [];
       if (r.strumentale) {
         d.classList.add("strumentale");
-        d.append(el("span", "giro", r.testo));
+        // una battuta per accordo (si tocca in Modifica); il testo resta «| C | G |»
+        const giro = el("span", "giro");
+        giro.append("| ");
+        riga.strumentale.forEach((s, k) => {
+          if (!senzaN(s)) return;
+          if (giro.childNodes.length > 1) giro.append(" | ");
+          const b = el("span", "battuta", s);
+          b.dataset.riga = ir;
+          b.dataset.indice = k;
+          giro.append(b);
+        });
+        giro.append(" |");
+        d.append(giro);
       } else {
         // parole allineate in basso: una parola senza accordo non ha la riga
         // dell'accordo, così una riga andata a capo senza accordi non lascia buchi
-        for (const b of r.blocchi) {
+        r.blocchi.forEach((b, ip) => {
           const w = el("span", "parola");
+          w.dataset.riga = ir;
+          w.dataset.parola = ip;
           if (b.accordo) w.append(el("span", "accordo", b.accordo));
           w.append(el("span", "sillaba", b.testo));
           d.append(w);
           parole.push(w);
-        }
+        });
       }
       righeBox.append(d);
       righeEl.push(d);
       paroleEl.push(parole);
-    }
+    });
     if (!vista.righe.length) righeBox.append(el("p", "stato", "Nessun testo per questa canzone"));
     iRiga = -1;
     iParola = -1;
@@ -346,8 +386,8 @@ export function mostraSuona(contenitore, id) {
       segnaVicine(i, true);
       if (righeEl[i]) {
         righeEl[i].classList.add("corrente");
-        centra(righeEl[i], centraSubito);
-      } else {
+        if (!inModifica()) centra(righeEl[i], centraSubito);
+      } else if (!inModifica()) {
         testo.scrollTo({ top: 0, behavior: centraSubito ? "auto" : "smooth" });
       }
       centraSubito = false;
@@ -443,7 +483,7 @@ export function mostraSuona(contenitore, id) {
 
   // Mostra la modalità scelta, o «Spartito» al posto di «Entrambi» se lo schermo è basso.
   function applicaModalita() {
-    const m = modalitaEffettiva(modalita, innerWidth, innerHeight);
+    const m = modalitaEffettiva(modalita, innerWidth, innerHeight, inModifica());
     notaModo.hidden = !(modalita === "entrambi" && m === "spartito");
     if (m === modoMostrato) return;
     modoMostrato = m;
@@ -466,6 +506,13 @@ export function mostraSuona(contenitore, id) {
   }
   const suRidimensiona = () => applicaModalita();
   addEventListener("resize", suRidimensiona);
+
+  // ricarica lo spartito anche se lo strumento è lo stesso (dopo una modifica)
+  function ricaricaSpartito() {
+    strumentoChiesto = null;
+    promessaBattute = null;
+    if (modoMostrato !== "testo") preparaSpartito();
+  }
 
   async function caricaVista() {
     const n = ++richiestaVista;
@@ -618,6 +665,7 @@ export function mostraSuona(contenitore, id) {
   // pedale o tastiera: spazio = suona/pausa, frecce = ±5 s
   function suTasto(e) {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (e.target instanceof Element && e.target.closest(".finestra, .guida")) return;
     if (e.key === " " || e.key === "PageDown") { e.preventDefault(); premiPlay(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); lettore.annullaClic(); lettore.salta(-SALTO); }
     else if (e.key === "ArrowRight") { e.preventDefault(); lettore.annullaClic(); lettore.salta(SALTO); }
@@ -657,6 +705,44 @@ export function mostraSuona(contenitore, id) {
     tMixer.disabled = false;
   }
 
+  // --- modifica
+
+  let modifica = null;
+  function inModifica() { return !!(modifica && modifica.attiva); }
+
+  function preparaModifica() {
+    modifica = creaModifica({
+      id,
+      radice,
+      strumento: () => strumento,
+      strumentoSpartito: () => strumentoSpartito(strumento),
+      doremi: () => doremi,
+      vista: () => vista,
+      modificata: song.modificata,
+      mostraErrore,
+      dopo: async ({ spartito: anche }) => {
+        avviso.hidden = true;
+        await caricaVista();
+        if (anche) ricaricaSpartito();
+      },
+      suCambio: (si) => {
+        premuto(tModifica, si);
+        corpo.classList.toggle("in-modifica", si);
+        if (si && lettore.inRiproduzione) { lettore.pausa(); lettore.annullaClic(); }
+        applicaModalita();
+        if (!si) { centraSubito = true; iRiga = -1; } // al ritorno la riga corrente torna al centro
+      },
+    });
+    postoPannello.replaceWith(modifica.pannello);
+    tModifica.disabled = false;
+  }
+  tModifica.addEventListener("click", () => {
+    mostraMenu(false);
+    if (modifica) modifica.imposta(!modifica.attiva);
+  });
+  tGuida.addEventListener("click", () => { mostraMenu(false); avviaGuida(guidaVista(radice), true); });
+  righeBox.addEventListener("click", (e) => { if (inModifica()) modifica.tocca(e.target); });
+
   // --- avvio
 
   function fotogramma() {
@@ -676,6 +762,7 @@ export function mostraSuona(contenitore, id) {
       if (!vivo) return;
       titolo.textContent = song.titolo || "Senza titolo";
       document.title = `${song.titolo || "Leggio"} · Leggio`;
+      preparaModifica();
       caricaVista();
       await lettore.carica(tracceDaCanzone(song));
       if (!vivo) return;
@@ -683,6 +770,7 @@ export function mostraSuona(contenitore, id) {
       preparaMixer();
       for (const b of [tIndietro, tPlay, tAvanti, tA, tB, tX]) b.disabled = false;
       aggiornaVelocita();
+      avviaGuida(guidaVista(radice)); // solo la prima volta
     } catch (e) {
       if (vivo) {
         erroreAudio = true;
@@ -700,7 +788,10 @@ export function mostraSuona(contenitore, id) {
     cancelAnimationFrame(raf);
     document.removeEventListener("keydown", suTasto);
     document.removeEventListener("keyup", suRilascio);
+    document.removeEventListener("click", chiudiMenu);
     removeEventListener("resize", suRidimensiona);
+    if (modifica) modifica.chiudi();
+    chiudiGuida();
     if (spartito) spartito.chiudi();
     if (mixer) mixer.chiudi(); // salva subito un cambio in sospeso
     lettore.chiudi();

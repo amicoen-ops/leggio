@@ -66,3 +66,12 @@ Raccolte alla chiusura del piano 1 (motore). In ordine di priorità.
 - Test: un test e2e o unitario che fissi il levare in 6/8 al confine battute/OSMD (verificato a mano nelle revisioni).
 - Telefono in orizzontale: il titolo nella barra mostra circa 16 lettere; con titoli lunghi resta tagliato.
 - Se si passa a Testo mentre lo spartito sta ancora caricando, `carica()` lo disegna una volta anche se nascosto (un solo blocco breve).
+
+## Da Modifica e stampa (piano 2c, 2026-12-09)
+
+- In Modifica il pannello giallo sul tablet va su due righe e toglie spazio a spartito e testo: si potrebbe compattare.
+- Dopo una modifica la vista si ricarica tutta (testo, e spartito se serve): su canzoni molto lunghe il ricalcolo dello spartito richiede qualche secondo (stessa cache in memoria già nel backlog dello spartito).
+- Non c'è «Annulla l'ultima modifica»: c'è solo «Torna all'originale» (tutte).
+- Il testo modificato con un numero diverso di parole divide il tempo in modo proporzionale: il karaoke di quella riga è approssimato. Si potrebbe riallineare la riga sulla voce (stable-ts) nel PC.
+- La pagina di stampa usa la larghezza del foglio a video per OSMD: in stampa lo spartito non riempie sempre tutta la larghezza A4.
+- Pacchetto `.leggio` (spec §7.5): `melodia.musicxml` si riscrive già dopo ogni modifica, il pacchetto non esiste ancora.

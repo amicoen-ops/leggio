@@ -19,10 +19,40 @@ Un piccolo server sul PC mostra le canzoni elaborate dal motore in una pagina we
 - **Telefono**: in verticale la barra in alto va su tre righe (titolo e Mixer; strumento e Do-Re-Mi; Testo/Spartito/Entrambi); in orizzontale si vedono solo tre righe (quella prima, quella di adesso in mezzo e quella dopo) con i diagrammi dell'ukulele accanto, e i comandi stanno su una riga.
 - **Comandi grandi** in basso: ▶︎/⏸, −5 s e +5 s, velocità dal 50% al 100% a passi del 5% (l'intonazione resta quella originale), loop A–B, conteggio d'attacco. Dalla tastiera o da un pedale: spazio = suona/pausa, frecce = ±5 s.
 - Lo schermo resta acceso mentre si suona.
+- **Menu ⋯** (in alto a destra): **Modifica accordi e testo**, **Stampa / PDF** e **Guida**.
+- **Guida con tour iniziale**: la prima volta che si apre la libreria e la prima volta che si apre una canzone, un fumetto alla volta mostra le parti importanti (strumento, Testo/Spartito, comandi, mixer, menu ⋯). Si va avanti con «Avanti» (o freccia destra), si chiude con «Salta» (o Esc). Si rivede quando si vuole dal tasto **Guida** della libreria o da ⋯ › Guida.
+
+### Modalità Modifica (⋯ › Modifica accordi e testo)
+
+Sotto la barra compare un pannello giallo; la riproduzione si ferma e il testo non scorre più da solo (si scorre con il dito). Se era scelto «Spartito», si vede anche il testo (Entrambi; sul telefono in orizzontale solo il testo, con tutte le righe). Gli accordi toccabili hanno un bordo tratteggiato.
+
+- **Cambiare un accordo**: si tocca la parola (o l'accordo sopra). Si apre una griglia con le 12 note e i tipi (maggiore, minore, 7, maj7, m7, sus2, sus4, dim, aug); «Nuovo: …» mostra cosa si salverà. **Salva** lo mette da quella parola fino al cambio d'accordo dopo.
+  - Gli accordi si scelgono **come si leggono sullo strumento scelto**: in Mi♭, dove c'è A si può mettere D; il programma salva l'accordo vero (in Concert, F) e lo riscrive giusto per tutti gli strumenti, nella grafia della tonalità.
+  - Il primo accordo di una riga, se continua dalla riga prima, cambia solo da quella parola in poi: la riga prima resta com'era.
+  - Un accordo con il basso (C/E) scelto dalla griglia perde il basso.
+- **Togliere un accordo**: «Togli accordo»; continua a suonare l'accordo di prima.
+- **Spostare un accordo**: «Sposta», poi si tocca un'altra parola **della stessa riga** (toccando di nuovo la stessa parola, o con Esc, si annulla). Non si può scavalcare un altro cambio d'accordo, né spostare l'accordo che continua dalla riga prima.
+- **Righe strumentali** (`| C | G |`): si tocca l'accordo di una battuta e si sceglie quello nuovo; cambia solo quella battuta.
+- **Testo di una riga**: «Modifica il testo della riga». Con lo stesso numero di parole restano i tempi di prima (il karaoke resta preciso); se cambia il numero di parole, il tempo della riga si divide fra le parole nuove in proporzione alla lunghezza. Una riga non può restare vuota.
+- **Spartito**: **1/8 ⇄ 1/16** sceglie la griglia della melodia (crome o semicrome: con 1/16 si vedono più dettagli ritmici, ma lo spartito è più fitto); **Ottava − / +** sposta lo spartito dello strumento scelto di un'ottava (da −2 a +2); **Auto** torna all'ottava scelta dal programma (per Si♭ e Mi♭ quella più comoda per il sax). L'ukulele usa l'ottava di Concert.
+- **Torna all'originale**: dopo una conferma, rimette la canzone com'era dopo l'elaborazione (accordi, testo, griglia e ottave).
+- **Fine** chiude la modalità Modifica.
+
+Ogni modifica si salva subito sul PC; testo e spartito si ridisegnano da soli.
+
+### Stampa / PDF (⋯ › Stampa / PDF)
+
+Una pagina con un foglio bianco, come uscirà dalla stampante:
+
+- **Spartito**: la melodia con accordi e sillabe, per Concert, Si♭ o Mi♭ (con Ukulele si stampa lo spartito Concert).
+- **Canzoniere**: testo con gli accordi sopra le parole e le righe strumentali; con **Ukulele** in alto ci sono i diagrammi di tutti gli accordi della canzone. **Do-Re-Mi** scrive gli accordi con i nomi italiani.
+
+**Stampa / Salva PDF** apre la finestra di stampa del browser: per avere il file si sceglie **«Salva come PDF»** come stampante. Il nome proposto è, per esempio, «Titolo - spartito Si♭». Funziona dal PC e dal tablet; non serve installare niente.
 
 ## Cosa non fa
 
-- Non si può modificare lo spartito né stamparlo in PDF (piano 2c).
+- Non si modificano le singole note dello spartito: si cambiano solo griglia e ottava (le note vengono dalla voce).
+- La modifica funziona solo collegati al PC (le modifiche si salvano lì).
 - Funziona solo nella rete di casa, in HTTP in chiaro, senza account e senza password: chiunque sia sulla stessa rete può aprirla.
 - Non elabora le canzoni da sola: lo fa il motore ([motore.md](motore.md)) sul PC, e per questo servono i pesi dei modelli.
 - Non cambia la tonalità dell'audio: cambiano solo gli accordi scritti.
@@ -56,7 +86,7 @@ python -m pytest -q -m e2e                # prova nel browser (vedi sotto)
 node --test "www/test/*.test.js"          # dalla radice del progetto
 ```
 
-La prova `e2e` (`pc/tests/test_e2e_interfaccia.py`) crea una canzone sintetica con testo inventato, avvia il server e guida Chromium con Playwright a 1180×820: controlla libreria, righe e accordi gialli, avanzamento durante la riproduzione, Mi♭, mixer e salti ±5 s. La canzone sintetica ha anche una melodia inventata (una nota per sillaba): una terza prova controlla che il MusicXML abbia note, che in Spartito ci sia l'svg di OSMD con le teste di nota, che passando a Mi♭ il cursore resti nella stessa misura, che con ▶︎ il cursore vada avanti, la divisione di Entrambi senza sillabe, lo zoom, il telefono in verticale e in orizzontale (Entrambi → Spartito con la nota) e il messaggio per la melodia vuota. Una quarta prova controlla che con Testo lo spartito non si ridisegni (mixer e finestra più stretta), che tornando a Spartito si ridisegni una volta sola con il cursore al tempo giusto, che uno strumento che non si carica tolga il foglio vecchio, che i tasti dello zoom stiano fuori dal foglio (tablet e telefono) e che la barra lasci leggere il titolo a 1024×768 e stia su due righe a 820×1180. Una seconda prova apre la stessa canzone su un telefono in verticale (390×844: la barra sta nello schermo e Mixer si tocca), su un telefono in orizzontale (844×390: si vedono esattamente tre righe, anche con l'ukulele) e sul tablet (il mixer sta accanto al testo e i cursori sono lunghi uguali). Usa `/opt/pw-browsers/chromium`; se manca, il test si salta. Non gira nella suite veloce, solo con `-m e2e`. Con la variabile `LEGGIO_SCREENSHOT=<cartella>` salva gli screenshot (mai dentro il repository).
+La prova `e2e` (`pc/tests/test_e2e_interfaccia.py`) crea una canzone sintetica con testo inventato, avvia il server e guida Chromium con Playwright a 1180×820: controlla libreria, righe e accordi gialli, avanzamento durante la riproduzione, Mi♭, mixer e salti ±5 s. La canzone sintetica ha anche una melodia inventata (una nota per sillaba): una terza prova controlla che il MusicXML abbia note, che in Spartito ci sia l'svg di OSMD con le teste di nota, che passando a Mi♭ il cursore resti nella stessa misura, che con ▶︎ il cursore vada avanti, la divisione di Entrambi senza sillabe, lo zoom, il telefono in verticale e in orizzontale (Entrambi → Spartito con la nota) e il messaggio per la melodia vuota. Una quarta prova controlla che con Testo lo spartito non si ridisegni (mixer e finestra più stretta), che tornando a Spartito si ridisegni una volta sola con il cursore al tempo giusto, che uno strumento che non si carica tolga il foglio vecchio, che i tasti dello zoom stiano fuori dal foglio (tablet e telefono) e che la barra lasci leggere il titolo a 1024×768 e stia su due righe a 820×1180. Una seconda prova apre la stessa canzone su un telefono in verticale (390×844: la barra sta nello schermo e Mixer si tocca), su un telefono in orizzontale (844×390: si vedono esattamente tre righe, anche con l'ukulele) e sul tablet (il mixer sta accanto al testo e i cursori sono lunghi uguali). Usa `/opt/pw-browsers/chromium` (o il browser indicato da `LEGGIO_CHROMIUM`); se manca, il test si salta. Queste prove segnano la guida iniziale come già vista. `pc/tests/test_e2e_modifica.py` prova invece la guida (si vede una volta, si salta, si rivede), la modalità Modifica sul tablet (accordo nuovo, sposta, testo della riga, 1/16, ottava +1, errore in italiano, torna all'originale), sul telefono in Mi♭ (A → D salvato come F) e la pagina di stampa (spartito Si♭ e canzoniere con i diagrammi dell'ukulele, anche con il foglio come in stampa). Non gira nella suite veloce, solo con `-m e2e`. Con la variabile `LEGGIO_SCREENSHOT=<cartella>` salva gli screenshot (mai dentro il repository).
 
 ## Parte tecnica
 
@@ -67,16 +97,37 @@ Rotte:
 | Rotta | Cosa fa |
 | --- | --- |
 | `GET /api/canzoni` | elenco |
-| `GET /api/canzoni/{id}` | `song.json` più i volumi salvati (`mixer`); `id` è il nome della cartella |
+| `GET /api/canzoni/{id}` | `song.json` più i volumi salvati (`mixer`) e `modificata` (vero se c'è `song.originale.json`); `id` è il nome della cartella |
 | `GET /api/canzoni/{id}/vista?strumento=&doremi=` | righe e accordi già trasposti (`vista.py`) |
 | `GET /api/canzoni/{id}/spartito?strumento=` | MusicXML trasportato per lo strumento (`concert`, `sib`, `mib`) |
 | `GET /api/canzoni/{id}/spartito/battute` | tempi delle misure in secondi (`battute`), per il cursore; lista vuota se non ci sono note o battiti o se il metro non è 3, 4 o 6 |
 | `GET /api/canzoni/{id}/file/{nome}` | tracce audio, con `Range` |
+| `GET /api/canzoni/{id}/spartito/impostazioni?strumento=` | griglia e ottava dello spartito (`{"griglia", "ottava", "automatica"}`) |
+| `POST /api/canzoni/{id}/modifica` | modifica a mano (vedi «Modifica» sotto); errori 422 con messaggio in italiano |
+| `POST /api/canzoni/{id}/ripristina` | torna all'originale (404 se la canzone non è stata modificata) |
 | `PUT /api/canzoni/{id}/mixer` | salva i volumi (`mixer.json` nella cartella) |
 | `DELETE /api/canzoni/{id}` | elimina la canzone |
 | `POST /api/canzoni`, `GET/DELETE /api/lavori` | carica un file e segue la coda |
 
-La pagina (`www/`, moduli ES senza compilazione, nessuna risorsa da internet: caratteri e SoundTouch sono in `www/vendor/`): `index.html`, `js/app.js` (router a `#/`), `libreria.js`, `suona.js` (vista), `mixer.js`, `lettore.js`, `tempo.js` (funzioni pure: riga corrente, loop, velocità), `intonazione.js` e `intonazione-worklet.js`, `ukulele-svg.js`, `schermo.js`, `api.js`, `spartito.js` (spartito con OpenSheetMusicDisplay, in `www/vendor/opensheetmusicdisplay/`).
+La pagina (`www/`, moduli ES senza compilazione, nessuna risorsa da internet: caratteri e SoundTouch sono in `www/vendor/`): `index.html`, `js/app.js` (router a `#/`), `libreria.js`, `suona.js` (vista), `mixer.js`, `lettore.js`, `tempo.js` (funzioni pure: riga corrente, loop, velocità), `intonazione.js` e `intonazione-worklet.js`, `ukulele-svg.js`, `schermo.js`, `api.js`, `spartito.js` (spartito con OpenSheetMusicDisplay, in `www/vendor/opensheetmusicdisplay/`), `modifica.js` (modalità Modifica), `stampa.js` (pagina di stampa, `#/stampa/{id}`), `guida.js` (guida con tour iniziale).
+
+**Modifica** (`pc/leggio/modifica.py`, funzioni pure; piano `docs/superpowers/plans/2026-12-09-leggio-2c-modifica-stampa.md`). Gli accordi nel tempo (`song.accordi`) sono l'unica fonte: ogni modifica cambia quella lista e poi le righe si ricompongono con `aggancio.componi_righe`, la stessa funzione del motore, così testo, ukulele e spartito restano d'accordo. Il corpo di `POST /modifica` è `{"op", "strumento", ...}`:
+
+| `op` | Campi | Cosa fa |
+| --- | --- | --- |
+| `accordo` | `riga`, `parola`, `simbolo` (o `null` per togliere) | accordo sulla parola, fino al cambio dopo |
+| `sposta` | `riga`, `da`, `a` | sposta il cambio d'accordo su un'altra parola della riga |
+| `strumentale` | `riga`, `indice`, `simbolo` | accordo di una battuta di una riga strumentale |
+| `testo` | `riga`, `testo` | nuove parole della riga |
+| `spartito` | `griglia` (8/16), `ottava` (−2…+2) o `ottava_automatica: true` | impostazioni dello spartito per `strumento` |
+
+Il simbolo arriva com'è scritto per `strumento` e si salva in Concert (`trasporta(-semitoni)`). Alla prima modifica il server copia `song.json` in `song.originale.json`; ogni salvataggio scrive un file temporaneo e lo sostituisce (`os.replace`), sotto un lucchetto, e riscrive `melodia.musicxml`. Nuovo campo `ottave` in `song.json` (strumento → ottava); i `song.json` vecchi senza il campo si leggono uguale.
+
+**Regola del motore corretta (2026-12-09).** In `componi_righe`, quando due righe sono attaccate (una finisce dove comincia l'altra) un cambio d'accordo in quel punto andava sull'ultima parola della riga prima, e lì poteva cancellare un altro accordo. Ora va alla riga con la parola che comincia più vicino (a parità la prima): di solito la prima parola della riga dopo.
+
+**Stampa.** Lo spartito si disegna con OSMD nei colori normali (nero su bianco, zoom 0,85); il canzoniere riusa `htmlRiga` e `diagrammaUkulele`. Con `@media print` restano solo il foglio e i margini A4 (12 mm).
+
+**Guida.** `guida.js` mostra un fumetto per passo vicino all'elemento (sotto, sopra o al centro: `posizioneFumetto`) e lo evidenzia; salta i passi con elementi nascosti. In `localStorage`: `leggio.guida.libreria` e `leggio.guida.suona`.
 
 **Lettore e intonazione.** Il lettore (`lettore.js`) scarica e decodifica tutte le tracce, poi le fa partire con lo stesso `when` e lo stesso offset su `AudioBufferSourceNode`, con un volume per traccia. Il tempo della canzone si calcola da `ctx.currentTime` e dalla velocità, mai da un elemento `<audio>`; ogni salto, cambio di velocità o loop ricrea le sorgenti dallo stesso istante, così le tracce restano allineate. A velocità minore di 1 le sorgenti usano `playbackRate = v` e dopo il mixer un correttore SoundTouch porta l'intonazione a `1/v`, così il tono resta originale. Il correttore è un **AudioWorklet** quando il browser lo offre; **su HTTP in chiaro** da un indirizzo di rete (non `localhost`) molti browser non espongono `AudioWorklet`, perché richiede un contesto sicuro, e si ricade su un **ScriptProcessor** (obsoleto, lavora sul thread principale, con blocchi da 4096 campioni e più latenza). Il tempo mostrato tiene conto della latenza del correttore.
 

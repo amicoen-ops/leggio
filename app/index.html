@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14171c">
+  <title>Leggio</title>
+  <link rel="icon" href="icona.svg" type="image/svg+xml">
+  <style>
+    @font-face { font-family: "Oxanium"; font-weight: 600; src: url(fonts/oxanium-latin-600-normal.woff2) format("woff2"); }
+    @font-face { font-family: "Rajdhani"; font-weight: 400; src: url(fonts/rajdhani-latin-400-normal.woff2) format("woff2"); }
+    @font-face { font-family: "Rajdhani"; font-weight: 600; src: url(fonts/rajdhani-latin-600-normal.woff2) format("woff2"); }
+    :root { --sfondo: #14171c; --pannello: #1c2027; --testo: #e8edf3; --accento: #ffd21e; --ciano: #33e1ff; --rosso: #ff6b6b; --bordo: #2c323c; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--sfondo); color: var(--testo); font: 400 20px/1.35 "Rajdhani", system-ui, sans-serif; }
+    main { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+      padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; }
+    .logo { display: flex; align-items: center; gap: 14px; }
+    .logo img { width: 64px; height: 64px; }
+    h1 { margin: 0; font: 600 44px "Oxanium", system-ui, sans-serif; color: var(--accento); }
+    p { margin: 0; }
+    .spiega { opacity: .85; }
+    form { display: flex; flex-direction: column; gap: 12px; background: var(--pannello); padding: 18px; border-radius: 16px; border: 1px solid var(--bordo); }
+    label { font-weight: 600; color: var(--ciano); }
+    input { font: 600 26px "Oxanium", system-ui, sans-serif; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--bordo);
+      background: var(--sfondo); color: var(--testo); width: 100%; }
+    button { font: 600 22px "Rajdhani", system-ui, sans-serif; min-height: 56px; padding: 0 18px; border-radius: 12px;
+      border: 1px solid var(--bordo); background: var(--pannello); color: var(--testo); }
+    button.primario { background: var(--accento); color: #14171c; border-color: var(--accento); font-size: 26px; }
+    button:disabled { opacity: .5; }
+    .stato { min-height: 1.4em; color: var(--ciano); }
+    .stato.errore { color: var(--rosso); }
+    .piccolo { font-size: 17px; opacity: .7; }
+    #rivedi { align-self: flex-start; }
+    .guida { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .guida[hidden] { display: none; }
+    .fumetto { width: min(480px, 100%); background: var(--pannello); border: 2px solid var(--ciano); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .fumetto h2 { margin: 0; color: var(--ciano); font: 600 26px "Oxanium", system-ui, sans-serif; }
+    .piede { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .conta { flex: 1; opacity: .7; font-size: 16px; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="logo"><img src="icona.svg" alt=""><h1>Leggio</h1></div>
+    <p class="spiega">Accendi Leggio sul PC e scrivi qui l'indirizzo che compare nella sua finestra. Telefono e PC devono essere sulla stessa rete Wi-Fi.</p>
+    <form id="collega" novalidate>
+      <label for="indirizzo">Indirizzo del PC</label>
+      <input id="indirizzo" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="192.168.1.20:8000">
+      <button id="tasto" class="primario" type="submit">Collegati</button>
+      <p id="stato" class="stato" role="status" aria-live="polite"></p>
+    </form>
+    <button id="rivedi" type="button">Guida</button>
+    <p class="piccolo">Se non scrivi la porta si usa 8000. Le canzoni restano sul PC: per suonare serve il PC acceso.</p>
+  </main>
+  <div id="guida" class="guida" hidden role="dialog" aria-modal="true" aria-label="Guida">
+    <div class="fumetto">
+      <h2></h2>
+      <p class="testo"></p>
+      <div class="piede">
+        <span class="conta"></span>
+        <button class="salta" type="button">Salta</button>
+        <button class="indietro" type="button">Indietro</button>
+        <button class="avanti primario" type="button">Avanti</button>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { avvia } from "./collega.js";
+    avvia();
+  </script>
+</body>
+</html>

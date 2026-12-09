@@ -1,0 +1,96 @@
+name: Compila APK
+
+# App Android di Leggio (Capacitor, cartelle app/ e android/). L'app apre la pagina
+# del programma Leggio sul PC, nella stessa rete Wi-Fi. A ogni push su main che tocca
+# l'app si compila l'APK e si pubblica in una Release «Leggio Android …» (pre-release).
+#
+# Firma: con il secret KEYSTORE_PASSWORD la chiave è sempre la stessa (cifrata in
+# keystore/leggio.keystore.enc; la prima volta si crea qui e si salva su main), così gli
+# aggiornamenti si installano sopra. Senza il secret si usa la chiave di prova (debug):
+# l'APK funziona, ma per aggiornarlo bisogna prima disinstallare la versione vecchia.
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'android/**', 'capacitor.config.json', 'package.json', 'package-lock.json', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Dipendenze
+        run: npm ci --no-audit --no-fund
+
+      - name: Pagine dentro l'app
+        run: npx cap sync android
+
+      - name: Chiave di firma
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::secret KEYSTORE_PASSWORD assente: APK firmato con la chiave di prova (per aggiornare va disinstallata la versione vecchia)"
+            exit 0
+          fi
+          if [ -f keystore/leggio.keystore.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in keystore/leggio.keystore.enc -out keystore/leggio.keystore -pass env:KEYSTORE_PASSWORD
+            echo "chiave fissa del progetto"
+          else
+            mkdir -p keystore
+            keytool -genkeypair -keystore keystore/leggio.keystore -alias leggio -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname "CN=Leggio, O=amicoen-ops, C=IT"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -in keystore/leggio.keystore -out keystore/leggio.keystore.enc -pass env:KEYSTORE_PASSWORD
+            git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add keystore/leggio.keystore.enc
+            git commit -m "App: chiave di firma (cifrata) [skip ci]"
+            git push origin HEAD:${GITHUB_REF_NAME} && echo "::notice::chiave nuova salvata" || echo "::warning::chiave non salvata: vale solo per questa compilazione"
+          fi
+
+      - name: Compila
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 0.1.${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew assembleRelease --no-daemon 2>&1 | tee ../build.log
+          cp app/build/outputs/apk/release/app-release.apk ../Leggio-0.1.${{ github.run_number }}.apk
+          rm -f ../keystore/leggio.keystore
+
+      - name: Errori di compilazione
+        if: failure()
+        run: grep -n -E "error:|ERROR|What went wrong|e: " build.log | head -60 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leggio-apk
+          path: Leggio-*.apk
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-${{ github.run_number }}
+          name: Leggio Android 0.1.${{ github.run_number }}
+          prerelease: true
+          files: Leggio-*.apk
+          body: |
+            App Android di Leggio (prova). Installa il file Leggio-….apk sul telefono o sul tablet.
+            L'app si collega al programma Leggio acceso sul PC, nella stessa rete Wi-Fi:
+            al primo avvio scrivi l'indirizzo che il programma mostra (es. 192.168.1.20:8000).

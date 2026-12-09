@@ -20,3 +20,7 @@ originale.*
 !pc/tests/**/testo.txt
 !pc/tests/**/melodia.musicxml
 !pc/tests/**/originale.*
+
+# app Android: chiave in chiaro (solo durante la compilazione) e file generati
+keystore/*.keystore
+node_modules/

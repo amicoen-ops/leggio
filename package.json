@@ -1,0 +1,15 @@
+{
+  "name": "leggio-app",
+  "private": true,
+  "description": "App Android di Leggio (Capacitor): apre la pagina del PC nella stessa rete Wi-Fi.",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
+  }
+}

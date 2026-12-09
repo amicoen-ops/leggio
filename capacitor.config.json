@@ -1,0 +1,13 @@
+{
+  "appId": "it.amicoen.leggio",
+  "appName": "Leggio",
+  "webDir": "app",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

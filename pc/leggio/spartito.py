@@ -199,6 +199,25 @@ def tempi_battute(song: Song, griglia: int | None = None) -> list[dict]:
     return voci
 
 
+def _ottava(song: Song, strumento: str, note_q: list[NotaQ]) -> tuple[int, bool]:
+    """(ottava, automatica). Quella scelta a mano in `song.ottave` vince; altrimenti
+    `ottava_per_sax` per Si♭ e Mi♭ e 0 per gli altri. L'ukulele usa quella di Concert."""
+    chiave = "concert" if strumento == "ukulele" else strumento
+    if chiave in song.ottave:
+        return int(song.ottave[chiave]), False
+    if strumento in _STRUMENTI_CON_OTTAVA:
+        semitoni = STRUMENTI[strumento]
+        return ottava_per_sax([n.midi + semitoni for n in note_q if n.midi is not None]), True
+    return 0, True
+
+
+def ottava_spartito(song: Song, strumento: str) -> dict:
+    """Ottava dello spartito per lo strumento: {"ottava": int, "automatica": bool}."""
+    note_q = quantizza(song.note, song.ritmo, song.griglia) if song.note else []
+    ottava, automatica = _ottava(song, strumento, note_q)
+    return {"ottava": ottava, "automatica": automatica}
+
+
 def musicxml(song: Song, strumento: str, griglia: int | None = None) -> str:
     """Spartito MusicXML (stringa UTF-8) della melodia, trasportato per `strumento`.
 
@@ -219,9 +238,7 @@ def musicxml(song: Song, strumento: str, griglia: int | None = None) -> str:
     ql_unita = quarti_beat / u
     bar_ql = quarti_beat * metro
 
-    ottava = 0
-    if strumento in _STRUMENTI_CON_OTTAVA:
-        ottava = ottava_per_sax([n.midi + semitoni for n in note_q if n.midi is not None])
+    ottava, _ = _ottava(song, strumento, note_q)
     delta = semitoni + 12 * ottava
 
     ql_levare = ql_unita * levare

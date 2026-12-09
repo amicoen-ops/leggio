@@ -1,4 +1,5 @@
 """Libreria delle canzoni: una cartella per canzone, con song.json dentro."""
+import json
 import logging
 import os
 import re
@@ -98,3 +99,52 @@ def carica(id: str, cartella: Path | None = None) -> Song:
 
 def elimina(id: str, cartella: Path | None = None) -> None:
     shutil.rmtree(_cartella_canzone(id, cartella))
+
+
+ORIGINALE = "song.originale.json"
+
+
+def _scrivi_sicuro(file: Path, testo: str) -> None:
+    """Scrive in un file temporaneo accanto e poi lo sostituisce: mai un file a metà."""
+    tmp = file.with_name(f".{file.name}.tmp")
+    tmp.write_text(testo, encoding="utf-8")
+    os.replace(tmp, file)
+
+
+def salva_modificata(id: str, song: Song, cartella: Path | None = None) -> None:
+    """Salva una canzone modificata a mano. Alla prima modifica tiene una copia
+    di song.json com'era (song.originale.json), per «Torna all'originale».
+    Riscrive anche melodia.musicxml (Concert), che segue la canzone."""
+    from .. import spartito  # qui: music21 serve solo quando si modifica
+
+    percorso = _cartella_canzone(id, cartella)
+    originale = percorso / ORIGINALE
+    if not originale.is_file():
+        shutil.copyfile(percorso / "song.json", originale)
+    _scrivi_sicuro(percorso / "song.json",
+                   json.dumps(song.to_dict(), ensure_ascii=False, indent=2))
+    try:
+        _scrivi_sicuro(percorso / "melodia.musicxml", spartito.musicxml(song, "concert"))
+    except Exception as e:  # lo spartito non è indispensabile: la modifica resta salvata
+        _log.warning("melodia.musicxml non riscritto per %s: %s", id, e)
+
+
+def modificata(id: str, cartella: Path | None = None) -> bool:
+    return (_cartella_canzone(id, cartella) / ORIGINALE).is_file()
+
+
+def ripristina(id: str, cartella: Path | None = None) -> bool:
+    """Rimette la canzone com'era prima delle modifiche. False se non era modificata."""
+    from .. import spartito
+
+    percorso = _cartella_canzone(id, cartella)
+    originale = percorso / ORIGINALE
+    if not originale.is_file():
+        return False
+    os.replace(originale, percorso / "song.json")
+    try:
+        _scrivi_sicuro(percorso / "melodia.musicxml",
+                       spartito.musicxml(carica_json(percorso / "song.json"), "concert"))
+    except Exception as e:
+        _log.warning("melodia.musicxml non riscritto per %s: %s", id, e)
+    return True

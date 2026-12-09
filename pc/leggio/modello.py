@@ -152,6 +152,8 @@ class Song:
     griglia: int
     fonte_testo: str = "voce"  # "incollato" | "lrclib" | "voce" (trascritto da Whisper)
     tracce: list[Traccia] = field(default_factory=list)
+    # ottava dello spartito scelta a mano (strumento -> -2..+2); senza voce = automatica
+    ottave: dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -169,6 +171,7 @@ class Song:
             "griglia": self.griglia,
             "fonte_testo": self.fonte_testo,
             "tracce": [t.to_dict() for t in self.tracce],
+            "ottave": dict(self.ottave),
         }
 
     @classmethod
@@ -184,6 +187,7 @@ class Song:
             d["griglia"],
             d.get("fonte_testo", "voce"),
             [Traccia.from_dict(t) for t in d.get("tracce", [])],
+            {str(k): int(v) for k, v in (d.get("ottave") or {}).items()},
         )
 
 

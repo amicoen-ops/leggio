@@ -4,12 +4,14 @@ import json
 from pathlib import Path
 
 import tempfile
+import threading
+from typing import Any
 
-from fastapi import FastAPI, File, Form, Request, Response, UploadFile
+from fastapi import Body, FastAPI, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .. import pipeline, spartito, vista as modulo_vista
+from .. import modifica as modulo_modifica, pipeline, spartito, vista as modulo_vista
 from ..armonia import STRUMENTI
 from . import coda as modulo_coda
 from . import libreria
@@ -25,6 +27,7 @@ def crea_app(cartella: Path | None = None, elabora=pipeline.elabora) -> FastAPI:
     app = FastAPI(title="Leggio")
     base = cartella if cartella is not None else libreria.cartella_canzoni()
     coda = modulo_coda.Coda(base, elabora)
+    blocco_scrittura = threading.Lock()
 
     def cartella_attuale() -> Path:
         return cartella if cartella is not None else libreria.cartella_canzoni()
@@ -46,6 +49,7 @@ def crea_app(cartella: Path | None = None, elabora=pipeline.elabora) -> FastAPI:
             return _non_trovata()
         dati = libreria.carica(id, cartella_attuale()).to_dict()
         dati["id"] = id  # l'identità è il nome della cartella (song.json può avere un altro id)
+        dati["modificata"] = libreria.modificata(id, cartella_attuale())
         mixer = percorso / "mixer.json"
         try:
             dati["mixer"] = json.loads(mixer.read_text(encoding="utf-8")) if mixer.is_file() else {}
@@ -81,6 +85,40 @@ def crea_app(cartella: Path | None = None, elabora=pipeline.elabora) -> FastAPI:
             return _non_trovata()
         song = libreria.carica(id, cartella_attuale())
         return {"battute": spartito.tempi_battute(song)}
+
+    @app.get("/api/canzoni/{id}/spartito/impostazioni")
+    def spartito_impostazioni(id: str, strumento: str = "concert"):
+        if trova(id) is None:
+            return _non_trovata()
+        if strumento not in STRUMENTI:
+            return _strumento_errato()
+        song = libreria.carica(id, cartella_attuale())
+        return {"griglia": song.griglia, **spartito.ottava_spartito(song, strumento)}
+
+    @app.post("/api/canzoni/{id}/modifica")
+    def modifica_canzone(id: str, corpo: Any = Body(None)):
+        # funzione normale: FastAPI la esegue in un thread, così il ricalcolo dello
+        # spartito (qualche secondo) non ferma le altre richieste
+        if trova(id) is None:
+            return _non_trovata()
+        with blocco_scrittura:  # due modifiche insieme non si perdono a vicenda
+            song = libreria.carica(id, cartella_attuale())
+            try:
+                nuova = modulo_modifica.applica(song, corpo)
+            except modulo_modifica.ErroreModifica as e:
+                return JSONResponse({"errore": str(e)}, status_code=422)
+            libreria.salva_modificata(id, nuova, cartella_attuale())
+        return {"modificata": True}
+
+    @app.post("/api/canzoni/{id}/ripristina")
+    def ripristina(id: str):
+        if trova(id) is None:
+            return _non_trovata()
+        with blocco_scrittura:
+            if not libreria.ripristina(id, cartella_attuale()):
+                return JSONResponse({"errore": "La canzone non è stata modificata"},
+                                    status_code=404)
+        return {"modificata": False}
 
     @app.put("/api/canzoni/{id}/mixer")
     async def salva_mixer(id: str, richiesta: Request):

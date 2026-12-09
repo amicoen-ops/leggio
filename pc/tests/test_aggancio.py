@@ -108,3 +108,14 @@ def test_intro_tutta_N_non_emessa():
     acc = [Accordo(0.0, 8.0, "N"), Accordo(8.0, 12.0, "C")]
     righe = componi_righe([[P("a", 8.0)]], acc, ritmo())
     assert len(righe) == 1 and righe[0].parole
+
+
+def test_righe_attaccate_il_cambio_va_alla_riga_dopo():
+    # la riga 1 comincia dove finisce la 0: il cambio a 2,5 s è della prima parola
+    # della riga 1, non dell'ultima della riga 0 (dove cancellerebbe Em)
+    ritmo = Ritmo(120.0, [k * 0.5 for k in range(12)], [0.0, 2.0, 4.0], 4)
+    r0 = [Parola("Una", 0.0, 0.8), Parola("luna", 0.8, 1.6), Parola("piccola", 1.6, 2.5)]
+    r1 = [Parola("sopra", 2.5, 3.3), Parola("il", 3.3, 4.1), Parola("tetto", 4.1, 5.0)]
+    accordi = [Accordo(0.0, 1.6, "C"), Accordo(1.6, 2.5, "Em"), Accordo(2.5, 5.0, "G")]
+    righe = componi_righe([r0, r1], accordi, ritmo)
+    assert [r.accordi for r in righe] == [{0: "C", 2: "Em"}, {0: "G"}]

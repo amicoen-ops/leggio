@@ -79,14 +79,17 @@ def componi_righe(righe_parole: list[list[Parola]], accordi: list[Accordo],
     """
     cantate = sorted((r for r in righe_parole if r), key=lambda r: r[0].inizio)
     cambi = accordi[1:] if accordi else []
-    # ogni cambio va alla prima riga cantata che lo contiene
+    # ogni cambio va alla riga cantata che lo contiene; se lo contengono due righe
+    # (righe attaccate: il cambio cade alla fine di una e all'inizio dell'altra)
+    # va a quella con la parola che comincia più vicino, a parità la prima
     per_riga: list[list[Accordo]] = [[] for _ in cantate]
     for a in cambi:
-        for k, r in enumerate(cantate):
-            beat = _beat_locale(a.inizio, ritmo)
-            if r[0].inizio - beat - EPS <= a.inizio <= r[-1].fine + EPS:
-                per_riga[k].append(a)
-                break
+        beat = _beat_locale(a.inizio, ritmo)
+        dentro = [k for k, r in enumerate(cantate)
+                  if r[0].inizio - beat - EPS <= a.inizio <= r[-1].fine + EPS]
+        if dentro:
+            k = min(dentro, key=lambda k: (min(abs(p.inizio - a.inizio) for p in cantate[k]), k))
+            per_riga[k].append(a)
 
     risultato: list[Riga] = []
     fine_prec = 0.0

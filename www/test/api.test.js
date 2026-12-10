@@ -113,3 +113,31 @@ test("carica: errore del server e errore di rete", async () => {
   XhrFinto.ultimo.onerror();
   await assert.rejects(q, { message: "Server non raggiungibile" });
 });
+
+test("caricaLink: POST JSON con le opzioni", async () => {
+  const c = finto([{ stato: 202, corpo: { id: "youtube-abc123", stato: "in_coda" } }]);
+  const l = await api.caricaLink("  https://youtu.be/abc  ", { togliSax: true, testo: "la luna" });
+  assert.equal(l.id, "youtube-abc123");
+  assert.equal(c[0].url, "/api/canzoni/link");
+  assert.equal(c[0].method, "POST");
+  assert.equal(c[0].headers["Content-Type"], "application/json");
+  assert.deepEqual(JSON.parse(c[0].body), {
+    url: "https://youtu.be/abc", togli_sax: true, veloce: false, senza_internet: false, testo: "la luna",
+  });
+});
+
+test("caricaLink: errore del server in italiano", async () => {
+  finto([{ stato: 400, corpo: { errore: "Il link non è di YouTube." } }]);
+  await assert.rejects(api.caricaLink("x"), /non è di YouTube/);
+});
+
+test("sembraLinkYoutube: come il server", () => {
+  for (const u of ["https://www.youtube.com/watch?v=abc", "youtu.be/abc?si=x", "https://music.youtube.com/watch?v=a&list=b",
+    "https://m.youtube.com/watch?v=a", "https://www.youtube.com/shorts/abc"]) {
+    assert.equal(api.sembraLinkYoutube(u), true, u);
+  }
+  for (const u of ["", "ciao", "https://example.com/watch?v=a", "https://youtube.com.evil.it/watch?v=a",
+    "https://www.youtube.com/", "https://www.youtube.com/playlist?list=PL1", "https://youtu.be/", "ftp://youtube.com/watch?v=a"]) {
+    assert.equal(api.sembraLinkYoutube(u), false, u);
+  }
+});

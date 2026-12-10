@@ -49,6 +49,8 @@ Una pagina con un foglio bianco, come uscirà dalla stampante:
 
 **Stampa / Salva PDF** apre la finestra di stampa del browser (nell'app Android la stampa di Android): per avere il file si sceglie **«Salva come PDF»** come stampante. Lo spartito si disegna sempre largo come la pagina A4, anche dal telefono (a video il foglio scorre di lato). Per suonare il PDF sulla base senza il canto: nel **Mixer** si abbassano a zero Voce e Cori. Il nome proposto è, per esempio, «Titolo - spartito Si♭». Funziona dal PC e dal tablet; non serve installare niente.
 
+**Canzone da link YouTube:** sotto «Carica canzone» c'è il campo «Link YouTube» con il tasto «Elabora link»: l'audio lo scarica officina. Dettagli in [link-youtube.md](link-youtube.md).
+
 ## Cosa non fa
 
 - Non si modificano le singole note dello spartito: si cambiano solo griglia e ottava (le note vengono dalla voce).

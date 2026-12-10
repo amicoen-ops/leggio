@@ -11,7 +11,8 @@ from fastapi import Body, FastAPI, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .. import modifica as modulo_modifica, pipeline, spartito, vista as modulo_vista
+from .. import modifica as modulo_modifica, pipeline, scarica_link, spartito, vista as modulo_vista
+from ..audio import ErroreLeggio
 from ..armonia import STRUMENTI
 from . import coda as modulo_coda
 from . import libreria
@@ -23,10 +24,11 @@ def _non_trovata() -> JSONResponse:
     return JSONResponse({"errore": "Canzone non trovata"}, status_code=404)
 
 
-def crea_app(cartella: Path | None = None, elabora=pipeline.elabora) -> FastAPI:
+def crea_app(cartella: Path | None = None, elabora=pipeline.elabora,
+             scarica=scarica_link.scarica) -> FastAPI:
     app = FastAPI(title="Leggio")
     base = cartella if cartella is not None else libreria.cartella_canzoni()
-    coda = modulo_coda.Coda(base, elabora)
+    coda = modulo_coda.Coda(base, elabora, scarica)
     blocco_scrittura = threading.Lock()
 
     def cartella_attuale() -> Path:
@@ -189,6 +191,22 @@ def crea_app(cartella: Path | None = None, elabora=pipeline.elabora) -> FastAPI:
                 temporaneo.unlink(missing_ok=True)
                 raise
         return dataclasses.asdict(coda.aggiungi(temporaneo, file.filename or "canzone", opzioni))
+
+    @app.post("/api/canzoni/link", status_code=202)
+    def carica_link(corpo: dict = Body(...)):
+        """Come il caricamento, ma da un link YouTube: l'audio lo scarica officina."""
+        if not isinstance(corpo, dict) or not isinstance(corpo.get("url"), str):
+            return JSONResponse({"errore": scarica_link.MSG_LINK}, status_code=400)
+        testo = corpo.get("testo") if isinstance(corpo.get("testo"), str) else ""
+        opzioni = pipeline.Opzioni(
+            qualita="veloce" if corpo.get("veloce") is True else "alta",
+            testo_incollato=testo.strip() or None,
+            testo_online=corpo.get("senza_internet") is not True,
+            togli_sax=corpo.get("togli_sax") is True)
+        try:
+            return dataclasses.asdict(coda.aggiungi_link(corpo["url"], opzioni))
+        except ErroreLeggio as e:
+            return JSONResponse({"errore": str(e)}, status_code=400)
 
     @app.get("/api/lavori")
     def lavori():

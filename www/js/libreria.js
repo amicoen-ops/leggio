@@ -65,7 +65,43 @@ export function mostraLibreria(contenitore) {
   barraInvio.max = 1;
   const testoInvio = el("span");
   invio.append(testoInvio, barraInvio);
-  form.append(tasto, lSax, altre, invio, scelta);
+  // Oppure da un link YouTube: scarica officina, niente file sul telefono
+  const rigaLink = el("div", "riga-link");
+  const link = el("input");
+  link.type = "url";
+  link.inputMode = "url";
+  link.autocomplete = "off";
+  link.placeholder = "Link YouTube";
+  link.setAttribute("aria-label", "Link YouTube");
+  const tLink = el("button", "tasto", "Elabora link");
+  tLink.type = "button";
+  tLink.disabled = true;
+  link.addEventListener("input", () => { tLink.disabled = !api.sembraLinkYoutube(link.value); });
+  const inviaLink = async () => {
+    if (!api.sembraLinkYoutube(link.value)) {
+      mostraErrore(new Error("Il link non è di YouTube. Incolla l'indirizzo di un video (youtube.com o youtu.be)."));
+      return;
+    }
+    avviso.hidden = true;
+    tLink.disabled = true;
+    try {
+      await api.caricaLink(link.value, {
+        togliSax: iSax.checked, veloce: iVeloce.checked,
+        senzaInternet: iNet.checked, testo: testo.value,
+      });
+      link.value = "";
+      testo.value = "";
+      aggiornaLavori();
+    } catch (e) {
+      mostraErrore(e);
+    } finally {
+      tLink.disabled = !api.sembraLinkYoutube(link.value);
+    }
+  };
+  tLink.addEventListener("click", inviaLink);
+  link.addEventListener("keydown", (e) => { if (e.key === "Enter") inviaLink(); });
+  rigaLink.append(link, tLink);
+  form.append(tasto, lSax, rigaLink, altre, invio, scelta);
 
   scelta.addEventListener("change", async () => {
     const file = scelta.files[0];

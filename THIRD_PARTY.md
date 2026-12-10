@@ -45,6 +45,9 @@ repository: stanno in `pc/modelli/` (ignorata da git); URL e sha256 sono in
 | imageio-ffmpeg | ffmpeg incluso | BSD-2-Clause per il pacchetto; il programma ffmpeg che contiene è compilato con `--enable-gpl --enable-version3`, quindi GPL v3. Leggio lo usa come programma esterno e non lo copia nel repository (`audio.assicura_ffmpeg` lo collega in una cartella di appoggio del PC) |
 | music21 | spartito | BSD-3-Clause |
 | torch, torchaudio, numpy, scipy, librosa, soundfile, pyyaml | calcolo e audio | licenze BSD/MIT/ISC dei rispettivi progetti |
+| yt-dlp (con l'extra `[default]`) | canzone da link YouTube: officina scarica la traccia audio | Unlicense (pubblico dominio) |
+| yt-dlp-ejs (portato da `yt-dlp[default]`) | componente JavaScript che yt-dlp usa per YouTube | Unlicense, MIT e ISC |
+| deno (pacchetto pip con l'eseguibile) | runtime JavaScript per yt-dlp-ejs | MIT |
 
 ## Testi delle canzoni (LRCLIB)
 

@@ -49,6 +49,7 @@ export function guidaLibreria(radice) {
     passi: [
       { titolo: "Benvenuto in Leggio", testo: "Qui ci sono le tue canzoni. Il PC separa la voce, scrive testo, accordi e spartito; tu suoni dal tablet o dal telefono." },
       { elemento: q(".carica .tasto.primario"), titolo: "Carica una canzone", testo: "Scegli un file audio: il PC lo elabora (qualche minuto). In «Altre opzioni» puoi incollare il testo giusto." },
+      { elemento: q(".riga-link"), titolo: "Oppure da YouTube", testo: "Incolla il link di un video (dall'app YouTube: Condividi › Copia link) e tocca «Elabora link»: l'audio lo scarica il PC, tu non scarichi niente. Le opzioni sono le stesse del caricamento." },
       { elemento: q(".elenco"), titolo: "Le tue canzoni", testo: "Tocca una canzone per suonarla. Quando è aperta, il tasto ⋯ porta a Modifica, Stampa / PDF e alla guida." },
     ],
   };

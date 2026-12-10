@@ -30,6 +30,8 @@ dependencies = [
     "playwright>=1.45",               # PDF degli spartiti senza nessuno davanti (poi: playwright install chromium)
     "google-api-python-client>=2.100",  # cartella di lavoro su Google Drive
     "google-auth-oauthlib>=1.2",
+    "yt-dlp[default]>=2026.12.6",     # canzone da link YouTube (scarica officina); [default] porta yt-dlp-ejs
+    "deno>=2.5",                      # runtime JavaScript che yt-dlp usa per YouTube: arriva con pip
 ]
 
 [project.optional-dependencies]

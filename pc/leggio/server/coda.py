@@ -11,12 +11,14 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import pipeline
+from .. import pipeline, scarica_link
 from ..audio import ErroreLeggio
 
 LIMITE_BYTE = 200 * 1024 * 1024
 STATI = ("in_coda", "in_corso", "pronta", "errore")
 MSG_INTERROTTO = "Elaborazione interrotta, ricaricala"
+PASSO_SCARICO = "Scarico da YouTube"
+TITOLO_LINK = "Link YouTube"
 _ID_VALIDO = re.compile(r"[a-z0-9-]+")
 _log = logging.getLogger("leggio.coda")
 
@@ -57,9 +59,10 @@ def _svuota(cartella: Path) -> None:
 
 
 class Coda:
-    def __init__(self, cartella: Path, elabora=pipeline.elabora):
+    def __init__(self, cartella: Path, elabora=pipeline.elabora, scarica=scarica_link.scarica):
         self.cartella = Path(cartella)
         self._elabora = elabora
+        self._scarica = scarica
         self._lock = threading.Lock()
         self._lavori: dict[str, Lavoro] = {}
         self._opzioni: dict[str, tuple[Path, pipeline.Opzioni]] = {}
@@ -105,6 +108,24 @@ class Coda:
         with self._lock:
             self._lavori[id] = lavoro
             self._opzioni[id] = (sorgente, opzioni)
+            self._scrivi(lavoro)
+            copia = dataclasses.replace(lavoro)
+        self._coda.put(id)
+        return copia
+
+    def aggiungi_link(self, url: str, opzioni: pipeline.Opzioni) -> Lavoro:
+        """Prende in carico un link YouTube: l'audio lo scarica il lavoratore, al suo turno."""
+        pulito = scarica_link.link_valido(url)
+        if pulito is None:
+            raise ErroreLeggio(scarica_link.MSG_LINK)
+        id = crea_id("youtube")
+        cartella = self.cartella / id
+        cartella.mkdir(parents=True)
+        (cartella / ".caricato").mkdir()
+        lavoro = Lavoro(id, TITOLO_LINK, passo=PASSO_SCARICO)
+        with self._lock:
+            self._lavori[id] = lavoro
+            self._opzioni[id] = (pulito, opzioni)
             self._scrivi(lavoro)
             copia = dataclasses.replace(lavoro)
         self._coda.put(id)
@@ -161,6 +182,17 @@ class Coda:
             self._aggiorna(lavoro, passo=passo, avanzamento=float(frazione))
 
         try:
+            if isinstance(sorgente, str):  # link: prima si scarica l'audio
+                progresso(PASSO_SCARICO, 0.0)
+                preso = self._scarica(sorgente, cartella / ".caricato",
+                                      lambda f: progresso(PASSO_SCARICO, f),
+                                      limite_byte=LIMITE_BYTE)
+                sorgente = preso.file
+                opzioni = dataclasses.replace(opzioni, titolo=preso.titolo or None,
+                                              artista=preso.artista or None)
+                with self._lock:
+                    lavoro.titolo = preso.titolo or lavoro.titolo
+                    self._scrivi(lavoro)
             self._elabora(sorgente, cartella, opzioni, progresso)
         except ErroreLeggio as e:
             messaggio = str(e)

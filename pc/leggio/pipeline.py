@@ -32,6 +32,8 @@ class Opzioni:
     modello_testo: str = "large-v3-turbo"
     testo_online: bool = True  # cerca il testo su LRCLIB (manda solo titolo, artista, durata)
     togli_sax: bool = False  # produce anche sax e base senza sax
+    titolo: str | None = None   # se dati (es. da un link YouTube) vincono sui tag del file
+    artista: str | None = None
 
 
 def _testo_da_lrclib(voce_wav: Path, cartella: Path, titolo: str | None, artista: str | None,
@@ -132,6 +134,7 @@ def elabora(sorgente: Path, cartella: Path, opzioni: Opzioni | None = None,
         durata = audio.decodifica(sorgente, mix)
         controlla_pesi(opzioni.qualita, opzioni.togli_sax)  # subito, prima dei passi lunghi
         titolo, artista = testo_online.leggi_tag(sorgente)
+        titolo, artista = opzioni.titolo or titolo, opzioni.artista or artista
         originale = cartella / f"originale{sorgente.suffix.lower()}"
         if not (originale.exists() and originale.samefile(sorgente)):  # rielaborare originale.mp3
             shutil.copyfile(sorgente, originale)

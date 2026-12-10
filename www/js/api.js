@@ -95,6 +95,34 @@ export async function leggiFile(file) {
 }
 
 // XHR, perché fetch non dà l'avanzamento dell'upload.
+// Canzone da link YouTube: l'audio lo scarica officina (risposta subito, il lavoro va in coda).
+export function caricaLink(url, opzioni = {}) {
+  return chiedi("/api/canzoni/link", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      url: String(url || "").trim(),
+      togli_sax: !!opzioni.togliSax, veloce: !!opzioni.veloce,
+      senza_internet: !!opzioni.senzaInternet, testo: opzioni.testo || "",
+    }),
+  });
+}
+
+// Riconosce un link YouTube (stesse regole del server, per un aiuto immediato).
+export function sembraLinkYoutube(testo) {
+  let t = String(testo || "").trim();
+  if (!t) return false;
+  if (!t.includes("://")) t = "https://" + t;
+  let u;
+  try { u = new URL(t); } catch { return false; }
+  const host = u.hostname.toLowerCase();
+  if (!["http:", "https:"].includes(u.protocol)) return false;
+  if (host === "youtu.be") return u.pathname.replace(/\//g, "") !== "";
+  if (!["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"].includes(host)) return false;
+  if (u.pathname === "/watch") return u.searchParams.has("v");
+  return /^\/(shorts|live)\/[^/]+\/?$/.test(u.pathname);
+}
+
 export async function carica(file, opzioni = {}, suAvanzamento) {
   const contenuto = await leggiFile(file);
   return new Promise((risolvi, rifiuta) => {

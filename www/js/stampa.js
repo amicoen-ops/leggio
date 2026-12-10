@@ -79,12 +79,14 @@ function ricorda(chiave, valore) {
   try { localStorage.setItem(chiave, valore); } catch { /* memoria non disponibile */ }
 }
 
-export function mostraStampa(contenitore, id) {
+// parametri (dall'indirizzo, es. #/stampa/id?tipo=spartito&strumento=sib): scelgono
+// tipo e strumento senza toccare quelli ricordati; li usa la stampa automatica in PDF
+export function mostraStampa(contenitore, id, parametri = {}) {
   let vivo = true;
   let song = null;
-  let tipo = leggi("leggio.stampa.tipo", "spartito");
+  let tipo = parametri.tipo || leggi("leggio.stampa.tipo", "spartito");
   if (!TIPI.some(([k]) => k === tipo)) tipo = "spartito";
-  let strumento = leggi("leggio.strumento", "concert");
+  let strumento = parametri.strumento || leggi("leggio.strumento", "concert");
   if (!STRUMENTI.some(([k]) => k === strumento)) strumento = "concert";
   let doremi = leggi("leggio.doremi", "0") === "1";
   let richiesta = 0;
@@ -207,6 +209,7 @@ export function mostraStampa(contenitore, id) {
   async function disegna() {
     if (!song) return;
     const n = ++richiesta;
+    delete contenitore.dataset.pronta;
     avviso.hidden = true;
     tStampa.disabled = true;
     sceltaStrumento.classList.toggle("senza-ukulele", tipo === "spartito");
@@ -222,6 +225,7 @@ export function mostraStampa(contenitore, id) {
       else await spartito(vista, n);
       if (!vivo || n !== richiesta) return;
       tStampa.disabled = false;
+      contenitore.dataset.pronta = `${tipo}:${strumento}`; // per la stampa automatica in PDF
     } catch (e) {
       if (!vivo || n !== richiesta) return;
       avviso.textContent = e.message;
@@ -245,6 +249,7 @@ export function mostraStampa(contenitore, id) {
   return () => {
     vivo = false;
     contenitore.classList.remove("vista-stampa");
+    delete contenitore.dataset.pronta;
     document.title = "Leggio";
   };
 }

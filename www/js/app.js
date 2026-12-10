@@ -12,11 +12,13 @@ function vai() {
   if (chiudi) chiudi();
   chiudiGuida();
   radice.innerHTML = "";
-  const m = location.hash.match(/^#\/(suona|stampa)\/([^/]+)$/);
+  const m = location.hash.match(/^#\/(suona|stampa)\/([^/?]+)(?:\?(.*))?$/);
   let id = null;
   if (m) { try { id = decodeURIComponent(m[2]); } catch { id = null; } }
   if (id === null) chiudi = mostraLibreria(radice);
-  else chiudi = m[1] === "stampa" ? mostraStampa(radice, id) : mostraSuona(radice, id);
+  else chiudi = m[1] === "stampa"
+    ? mostraStampa(radice, id, Object.fromEntries(new URLSearchParams(m[3] || "")))
+    : mostraSuona(radice, id);
 }
 
 addEventListener("hashchange", vai);

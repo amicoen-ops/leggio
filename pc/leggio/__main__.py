@@ -142,6 +142,12 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--sax", action="store_true", help="anche il separatore del sax (per --togli-sax)")
     m.add_argument("--veloce", action="store_true", help="anche il separatore veloce (htdemucs)")
     m.set_defaults(funzione=lambda a: __import__("leggio.scarica_modelli", fromlist=["main"]).main(a.sax, a.veloce))
+    d = sub.add_parser("drive", help="cartella di lavoro su Google Drive: originali -> output")
+    d.add_argument("--accedi", action="store_true", help="dà a Leggio l'accesso a Drive (una volta, apre il browser)")
+    d.add_argument("--una-volta", action="store_true", help="un solo giro e poi esce")
+    d.add_argument("--intervallo", type=int, default=120, help="secondi fra un controllo e l'altro (predefinito 120)")
+    d.set_defaults(funzione=lambda a: __import__("leggio.fabbrica", fromlist=["main"]).main(
+        a.accedi, a.una_volta, a.intervallo))
     args = p.parse_args(argv)
     return args.funzione(args)
 

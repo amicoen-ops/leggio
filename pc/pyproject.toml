@@ -26,6 +26,10 @@ dependencies = [
     "uvicorn[standard]>=0.29",
     "python-multipart>=0.0.9",        # caricamento file
     "qrcode>=7.4",                    # QR code con l'indirizzo nel terminale
+    "pedalboard>=0.9",                # base trasposta (Rubber Band) per la cartella di lavoro su Drive
+    "playwright>=1.45",               # PDF degli spartiti senza nessuno davanti (poi: playwright install chromium)
+    "google-api-python-client>=2.100",  # cartella di lavoro su Google Drive
+    "google-auth-oauthlib>=1.2",
 ]
 
 [project.optional-dependencies]

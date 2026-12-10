@@ -24,3 +24,8 @@ originale.*
 # app Android: chiave in chiaro (solo durante la compilazione) e file generati
 keystore/*.keystore
 node_modules/
+
+# accesso a Google Drive: segreti, mai nel repository (stanno in %LOCALAPPDATA%\Leggio\drive\)
+credentials.json
+token.json
+client_secret*.json

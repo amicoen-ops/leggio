@@ -44,6 +44,19 @@ Dalla cartella `pc`:
 
 Leggio usa le API ufficiali di Google Drive con un accesso che dai tu, solo al tuo account.
 
+> **Stato al 10/12/2026 — punti 1-5 già fatti** (account amicoen@gmail.com):
+>
+> | Cosa | Valore |
+> |---|---|
+> | Progetto Google Cloud | «Leggio officina», ID `dotted-hope-517308-k3` |
+> | Google Drive API | attivata |
+> | App OAuth | «Leggio officina», tipo Esterno, **In produzione**; utente di prova amicoen@gmail.com |
+> | Home page / privacy | https://amicoen-ops.github.io/leggio/ e `…/privacy.html` (ramo `gh-pages` di questo repo, GitHub Pages); dominio autorizzato `amicoen-ops.github.io` |
+> | Client OAuth | «officina», tipo App desktop; JSON scaricato |
+> | Cartelle su Drive | `Leggio/originali` e `Leggio/output` già create nella radice di «Il mio Drive» |
+>
+> Restano solo i punti 6 e 7, da fare su officina. Le pagine del ramo `gh-pages` servono solo perché Google pubblica l'app solo con home page e informativa privacy: senza, l'app resta «in test» e l'accesso scade ogni 7 giorni. Il client secret non è nel repository: `credentials.json` e `token.json` stanno in `%LOCALAPPDATA%\Leggio\drive\`, fuori dal progetto, e sono anche in `.gitignore` per sicurezza.
+
 1. Vai su **console.cloud.google.com** (con l'account del Drive) › selettore dei progetti › **Nuovo progetto** › nome `Leggio` › Crea.
 2. **API e servizi › Libreria** › cerca «Google Drive API» › **Abilita**.
 3. **API e servizi › Schermata consenso OAuth** (o «Piattaforma Google Auth»): tipo **Esterno**, nome app `Leggio`, la tua email come supporto e contatto. In **Destinatari/Utenti di prova** aggiungi la tua email.

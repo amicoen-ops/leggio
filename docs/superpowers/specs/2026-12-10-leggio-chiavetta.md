@@ -12,12 +12,14 @@ Decisioni dell'utente (2026-12-10):
 
 ## Com'è fatta la chiavetta
 
+Aprendo la chiavetta si vedono **solo due icone**, e il nome di ciascuna dice quale lanciare (richiesta dell'utente, 2026-12-10):
+
 ```
 LEGGIO (exFAT)
-  Avvia Leggio.cmd            Windows: doppio clic
-  avvia-leggio.sh             Linux: «sh avvia-leggio.sh» (exFAT non ha il permesso di esecuzione)
-  LEGGIMI.txt                 come si usa, in italiano
-  Leggio/
+  ▶ Leggio - WINDOWS (doppio clic).cmd
+  ▶ Leggio - LINUX Fedora (doppio clic, poi Esegui).sh
+  .leggio/                    tutto il resto, cartella nascosta (vedi sotto)
+    LEGGIMI.txt               come si usa, in italiano (aperto anche dall'avviatore al primo avvio)
     windows/python/           Python portatile per Windows (python-build-standalone 3.11) + librerie
     linux/python/             Python portatile per Linux x86_64 + librerie
     app/                      codice di Leggio (pc/leggio e www), uguale per i due sistemi
@@ -25,6 +27,11 @@ LEGGIO (exFAT)
     canzoni/                  la libreria: viaggia con la chiavetta
     dati/                     impostazioni, ffmpeg estratto, cache (al posto di %LOCALAPPDATA%)
 ```
+
+- **Cartella nascosta su tutti e due i sistemi**: il nome comincia con il punto (Linux la nasconde) e ha l'attributo «nascosto» di Windows (exFAT lo conserva). Così nella radice restano solo le due icone.
+- **Windows**: doppio clic sul `.cmd`. L'icona del `.cmd` è quella standard di Windows; la chiavetta ha l'icona di Leggio (`autorun.inf` con `icon=`, solo grafica: Windows non esegue niente da solo).
+- **Linux Fedora**: lo script `.sh` è eseguibile sulla chiavetta exFAT montata da Fedora. Con KDE (Dolphin, come sul muletto con Kinoite) doppio clic → «Esegui»; con GNOME (File) tasto destro → «Esegui come programma». Da terminale: `sh "/run/media/$USER/LEGGIO/▶ Leggio - LINUX Fedora (doppio clic, poi Esegui).sh"`. Il LEGGIMI lo spiega; il nome dell'icona lo ricorda.
+- La prima volta ogni avviatore mostra due righe nella sua finestra: «Leggio parte, si apre il browser. Per chiudere Leggio chiudi questa finestra.»
 
 - **File system exFAT**: lo leggono e scrivono sia Windows sia Fedora; FAT32 no (file oltre 4 GB, nomi), NTFS su Linux è meno sicuro.
 - **Spazio (stima da verificare)**: librerie complete circa 2,5 GB per sistema, modelli circa 3,3 GB (separatori 1,2, melodia 0,4, Whisper 1,6, accordi 0,01), codice e Python 0,1 GB. Tutto: circa 8,5 GB più le canzoni → **chiavetta da 32 GB, USB 3**. Solo «suona» per i due sistemi: circa 1 GB.

@@ -1,0 +1,67 @@
+name: Compila ponte Tailscale
+
+# Ponte di Leggio verso la rete Tailscale (cartella ponte/, Go + tsnet). Compila per
+# Windows e Linux (amd64) dal sorgente ufficiale di Tailscale e pubblica una Release
+# «Leggio ponte …» con i due eseguibili, i loro sha256 e go.mod/go.sum usati.
+# Se go.sum non è nel repository (prima volta) prende l'ultima versione di tailscale.com:
+# poi go.mod/go.sum della Release si copiano nel repository per fissarla.
+on:
+  push:
+    branches: [main]
+    paths: ['ponte/**', '.github/workflows/ponte.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ponte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Dipendenze (Tailscale ufficiale)
+        working-directory: ponte
+        run: |
+          if [ ! -f go.sum ]; then go get tailscale.com@latest; fi
+          go mod tidy
+          echo "TAILSCALE=$(go list -m -f '{{.Version}}' tailscale.com)" >> "$GITHUB_ENV"
+          go vet ./...
+
+      - name: Compila
+        working-directory: ponte
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          V="0.1.${{ github.run_number }}+ts${TAILSCALE}"
+          mkdir -p ../dist
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.versione=${V}" -o ../dist/leggio-ponte-windows-amd64.exe .
+          GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.versione=${V}" -o ../dist/leggio-ponte-linux-amd64 .
+          cp go.mod go.sum ../dist/
+          cd ../dist && sha256sum leggio-ponte-* > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -la
+
+      - name: Prova di avvio
+        run: |
+          ./dist/leggio-ponte-linux-amd64 -h 2>&1 | grep -q -- "-nome" && echo "il ponte parte"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leggio-ponte
+          path: dist/*
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ponte-${{ github.run_number }}
+          name: Leggio ponte 0.1.${{ github.run_number }} (Tailscale ${{ env.TAILSCALE }})
+          prerelease: true
+          files: dist/*
+          body: |
+            Ponte di Leggio verso la rete Tailscale (tsnet), compilato dal sorgente ufficiale tailscale.com ${{ env.TAILSCALE }}.
+            Windows: leggio-ponte-windows-amd64.exe · Linux: leggio-ponte-linux-amd64 · controllo: SHA256SUMS.txt.
+            Come si usa: docs/funzioni/ponte-tailscale.md

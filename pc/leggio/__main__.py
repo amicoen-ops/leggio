@@ -109,14 +109,19 @@ def _server(args) -> int:
     from .server.libreria import cartella_canzoni
 
     cartella = cartella_canzoni()
-    indirizzo = f"http://{_ip_lan()}:{args.porta}"
     print(f"Libreria delle canzoni: {cartella}")
     print(f"Sul PC apri: http://localhost:{args.porta}")
-    print(f"Apri sul tablet: {indirizzo}")
-    codice = qrcode.QRCode(border=1)
-    codice.add_data(indirizzo)
-    codice.print_ascii()
-    uvicorn.run(crea_app(cartella), host="0.0.0.0", port=args.porta)
+    if args.solo_locale:
+        print("Solo da questo PC (127.0.0.1): dal telefono si arriva con il ponte Tailscale.")
+        host = "127.0.0.1"
+    else:
+        indirizzo = f"http://{_ip_lan()}:{args.porta}"
+        print(f"Apri sul tablet: {indirizzo}")
+        codice = qrcode.QRCode(border=1)
+        codice.add_data(indirizzo)
+        codice.print_ascii()
+        host = "0.0.0.0"
+    uvicorn.run(crea_app(cartella), host=host, port=args.porta)
     return 0
 
 
@@ -137,6 +142,8 @@ def main(argv: list[str] | None = None) -> int:
     e.set_defaults(funzione=_elabora)
     v = sub.add_parser("server", help="avvia il server per il tablet")
     v.add_argument("--porta", type=int, default=8000, help="porta di ascolto (predefinita 8000)")
+    v.add_argument("--solo-locale", action="store_true",
+                   help="ascolta solo su questo PC (127.0.0.1): da fuori si arriva solo con il ponte Tailscale")
     v.set_defaults(funzione=_server)
     m = sub.add_parser("modelli", help="scarica i pesi dei modelli che mancano (con controllo sha256)")
     m.add_argument("--sax", action="store_true", help="anche il separatore del sax (per --togli-sax)")

@@ -58,6 +58,7 @@ Su Linux è lo stesso con `leggio-ponte-linux-amd64` (rendilo eseguibile: `chmod
 ## Parte tecnica
 
 - Codice: `ponte/main.go` (Go). `tsnet.Server{Hostname, Dir}` → `Up` (stampa il link di login la prima volta) → `Listen(":8000")` in chiaro e `ListenTLS(":443")` con il certificato del nome MagicDNS → `httputil.ReverseProxy` verso `127.0.0.1:<porta>` (`FlushInterval` 100 ms per l'audio). Se Leggio non risponde: 502 con messaggio in italiano.
+- Versione di Tailscale fissata: **tailscale.com v1.106.4** (`ponte/go.mod`, `ponte/go.sum`, dalla prima compilazione del 2026-12-10). Per aggiornarla: `go get tailscale.com@<versione>` e `go mod tidy` nella cartella `ponte`, poi push.
 - Compilazione: `.github/workflows/ponte.yml` (Go stabile, `CGO_ENABLED=0`, `-trimpath -ldflags "-s -w"`), Windows e Linux amd64, Release «Leggio ponte 0.1.N (Tailscale vX)» con `SHA256SUMS.txt`, `go.mod`, `go.sum`. Alla prima compilazione si prende l'ultima versione di `tailscale.com`; poi `go.mod`/`go.sum` si copiano nel repository per fissarla.
 - Server: `python -m leggio server --solo-locale` ascolta su `127.0.0.1` (niente QR del tablet).
 - Nella chiavetta (vedi `docs/superpowers/specs/2026-12-10-leggio-chiavetta.md`) il ponte parte dall'avviatore con `-nome leggio-chiavetta -stato .leggio/dati/tailscale`.

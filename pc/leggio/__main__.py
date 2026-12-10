@@ -138,6 +138,10 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("server", help="avvia il server per il tablet")
     v.add_argument("--porta", type=int, default=8000, help="porta di ascolto (predefinita 8000)")
     v.set_defaults(funzione=_server)
+    m = sub.add_parser("modelli", help="scarica i pesi dei modelli che mancano (con controllo sha256)")
+    m.add_argument("--sax", action="store_true", help="anche il separatore del sax (per --togli-sax)")
+    m.add_argument("--veloce", action="store_true", help="anche il separatore veloce (htdemucs)")
+    m.set_defaults(funzione=lambda a: __import__("leggio.scarica_modelli", fromlist=["main"]).main(a.sax, a.veloce))
     args = p.parse_args(argv)
     return args.funzione(args)
 

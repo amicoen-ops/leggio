@@ -44,9 +44,9 @@ progress { flex: 1; height: 16px; accent-color: var(--verde); }
 
 .avviso { background: #3a1d1d; color: var(--rosso); padding: 14px 18px; border-radius: 12px; margin: 0; }
 .lavori { background: var(--pannello); padding: 20px; border-radius: 16px; }
-.lavoro { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--bordo); }
+.lavoro { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--bordo); }
 .lavoro progress { grid-column: 1 / -1; }
-.lavoro.errore .messaggio { color: var(--rosso); grid-column: 1; }
+.lavoro.errore .messaggio { color: var(--rosso); grid-column: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .lavoro.errore .tasto { grid-row: 1 / span 2; grid-column: 2; }
 
 .elenco { display: flex; flex-direction: column; gap: 12px; }

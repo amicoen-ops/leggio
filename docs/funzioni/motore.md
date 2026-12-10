@@ -48,7 +48,13 @@ Non ancora provata su Windows (i passi sono quelli provati su Linux, con i coman
    ```
 
    L'ordine conta (madmom vuole Cython, numpy e `setuptools<81` già installati). Spiegazione e versioni provate: [confronto dei modelli, «Scelte»](../prove/2026-12-confronto-modelli.md#scelte).
-3. Mettere i pesi dei modelli in `pc\modelli\` (la cartella non va su git). URL e sha256 per controllarli sono nella tabella dei pesi dello stesso documento:
+3. Scaricare i pesi dei modelli, **con un solo comando** dalla cartella `pc\`:
+
+   ```
+   .venv\Scripts\python.exe -m leggio modelli
+   ```
+
+   Scarica in `pc\modelli\` solo quelli che mancano (accordi, melodia, separatori di voce e cori; circa 1,7 GB), controlla lo sha256 di ognuno e non lascia mai file a metà. `--sax` aggiunge il separatore del sax (per «Togli il sax»), `--veloce` quello veloce. Whisper si scarica da solo al primo uso. In alternativa, a mano: i pesi vanno in `pc\modelli\` (la cartella non va su git). URL e sha256 per controllarli sono nella tabella dei pesi dello stesso documento:
    - `separatori\vocals_mel_band_roformer.ckpt` e `separatori\vocals_mel_band_roformer.yaml` (separazione, qualità normale);
    - `separatori\htdemucs.yaml` e `separatori\955717e8-8726e21a.th` (solo per `--veloce`);
    - `separatori\mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt` e `separatori\mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml` (cori: solo in qualità normale);

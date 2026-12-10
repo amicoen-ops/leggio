@@ -83,8 +83,8 @@ def controlla_pesi(qualita: str, togli_sax: bool = False) -> None:
     if mancanti:
         elenco = "\n".join(f"  - {p.name} (nella cartella {p.parent})" for p in mancanti)
         raise audio.ErroreLeggio(
-            "Mancano i file dei pesi dei modelli:\n" + elenco + "\nCome scaricarli: "
-            "docs/funzioni/motore.md, sezione «Installazione su Windows».")
+            "Mancano i file dei pesi dei modelli:\n" + elenco + "\nPer scaricarli, sul PC nella cartella pc: "
+            ".venv\\Scripts\\python.exe -m leggio modelli")
 
 
 def scrivi_nella_tonalita(accordi_: list[Accordo], tono: str) -> list[Accordo]:

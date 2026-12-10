@@ -68,6 +68,9 @@ test("errore 422 di FastAPI e corpo non JSON: messaggio italiano", async () => {
   await assert.rejects(api.lavori(), { message: "Errore del server (500)" });
 });
 
+// carica() prima legge il file (asincrono), poi crea la richiesta: si aspetta che parta
+const inviata = async () => { for (let i = 0; i < 20 && !XhrFinto.ultimo?.corpo; i++) await new Promise((r) => setTimeout(r, 1)); return XhrFinto.ultimo; };
+
 class XhrFinto {
   static ultimo;
   constructor() { XhrFinto.ultimo = this; this.upload = {}; }
@@ -79,11 +82,12 @@ test("carica: multipart con i campi del server e avanzamento", async () => {
   globalThis.XMLHttpRequest = XhrFinto;
   const file = new Blob(["abc"], { type: "audio/mpeg" });
   const visti = [];
+  XhrFinto.ultimo = null;
   const p = api.carica(file, { togliSax: true, veloce: false, testo: "ciao", senzaInternet: true }, (f) => visti.push(f));
-  const x = XhrFinto.ultimo;
+  const x = await inviata();
   assert.equal(x.metodo, "POST");
   assert.equal(x.url, "/api/canzoni");
-  assert.ok(x.corpo.get("file"));
+  assert.equal(x.corpo.get("file").size, 3); // il file letto, intero
   assert.equal(x.corpo.get("togli_sax"), "true");
   assert.equal(x.corpo.get("veloce"), "false");
   assert.equal(x.corpo.get("testo"), "ciao");
@@ -97,11 +101,15 @@ test("carica: multipart con i campi del server e avanzamento", async () => {
 
 test("carica: errore del server e errore di rete", async () => {
   globalThis.XMLHttpRequest = XhrFinto;
+  XhrFinto.ultimo = null;
   const p = api.carica(new Blob(["a"]), {});
+  await inviata();
   XhrFinto.ultimo.status = 413; XhrFinto.ultimo.responseText = JSON.stringify({ errore: "File troppo grande" });
   XhrFinto.ultimo.onload();
   await assert.rejects(p, { message: "File troppo grande" });
+  XhrFinto.ultimo = null;
   const q = api.carica(new Blob(["a"]), {});
+  await inviata();
   XhrFinto.ultimo.onerror();
   await assert.rejects(q, { message: "Server non raggiungibile" });
 });

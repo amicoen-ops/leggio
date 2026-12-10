@@ -20,3 +20,13 @@ test("indirizzo breve per la casella", () => {
   assert.equal(indirizzoBreve("http://192.168.1.20:8000"), "192.168.1.20:8000");
   assert.equal(indirizzoBreve(null), "");
 });
+
+import { leggiFile, ERRORE_LETTURA } from "../js/api.js";
+
+test("leggiFile: copia il file in memoria, o errore chiaro se non si legge", async () => {
+  const b = await leggiFile(new Blob(["ciao"], { type: "audio/mpeg" }));
+  assert.equal(b.size, 4);
+  assert.equal(b.type, "audio/mpeg");
+  const rotto = { size: 10, type: "", arrayBuffer: () => Promise.reject(new Error("NotReadableError")) };
+  await assert.rejects(leggiFile(rotto), { message: ERRORE_LETTURA });
+});

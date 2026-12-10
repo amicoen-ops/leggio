@@ -78,11 +78,28 @@ export function salvaMixer(id, volumi) {
   });
 }
 
+export const ERRORE_LETTURA =
+  "Non riesco a leggere il file. Se è su Google Drive (o un'altra app cloud), scaricalo prima nel telefono e riprova dalla cartella Download.";
+
+// Legge tutto il file prima di inviarlo. Su Android un file scelto da Google Drive
+// arriva «remoto»: letto durante l'invio, l'invio si rompe e sembrava un server
+// irraggiungibile. Letto prima, o funziona o dà un errore chiaro.
+export async function leggiFile(file) {
+  try {
+    const dati = await file.arrayBuffer();
+    if (file.size > 0 && dati.byteLength === 0) throw new Error("vuoto");
+    return new Blob([dati], { type: file.type || "application/octet-stream" });
+  } catch {
+    throw new Error(ERRORE_LETTURA);
+  }
+}
+
 // XHR, perché fetch non dà l'avanzamento dell'upload.
-export function carica(file, opzioni = {}, suAvanzamento) {
+export async function carica(file, opzioni = {}, suAvanzamento) {
+  const contenuto = await leggiFile(file);
   return new Promise((risolvi, rifiuta) => {
     const dati = new FormData();
-    dati.append("file", file, file.name || "canzone");
+    dati.append("file", contenuto, file.name || "canzone");
     dati.append("togli_sax", String(!!opzioni.togliSax));
     dati.append("veloce", String(!!opzioni.veloce));
     dati.append("testo", opzioni.testo || "");

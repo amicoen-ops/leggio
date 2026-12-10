@@ -76,3 +76,21 @@ LEGGIO (exFAT)
 2. Workflow «Chiavetta» con i due archivi e la prova di avvio sul runner.
 3. Comando `leggio chiavetta` su officina, avviatori, LEGGIMI.
 4. Prova vera: PC di casa (Windows) e muletto (Fedora). Documentazione in `docs/funzioni/chiavetta.md`.
+
+## Tailscale integrato (valutazione, 2026-12-10)
+
+Richiesta dell'utente: valutare Tailscale dentro Leggio (il codice di Tailscale è open source, licenza BSD-3: si può includere e ridistribuire).
+
+**Proposta: un piccolo «ponte» di Leggio costruito con `tsnet`** (la libreria Go di Tailscale per mettere un singolo programma nella rete Tailscale), compilato da GitHub Actions dal sorgente ufficiale `github.com/tailscale/tailscale` a una versione fissata (non da un file scaricato a mano: così la provenienza è verificabile).
+
+- **Niente installazione, niente amministratore, niente driver di rete**: `tsnet` lavora «in userspace». Sul PC ospite (casa, papà) non si installa Tailscale e non cambia nulla nella rete del PC: è solo il ponte di Leggio a entrare nella tua rete Tailscale, come dispositivo `leggio-chiavetta` (su officina `leggio-officina`).
+- **Espone solo Leggio**: il ponte inoltra alla porta locale di Leggio (127.0.0.1) e a nient'altro. Il PC resta isolato; con le ACL di Tailscale solo il tuo telefono raggiunge quel dispositivo.
+- **HTTPS vero**: `tsnet` ottiene il certificato per il nome MagicDNS (`https://leggio-chiavetta.<tailnet>.ts.net`). La pagina diventa «contesto sicuro»: tornano il correttore d'intonazione a velocità ridotta e il blocco dello schermo standard (oggi in HTTP non ci sono).
+- **Funziona ovunque**: telefono in 4G, PC ospite dietro qualsiasi router, senza aprire porte.
+- **Anche su officina** al posto del Tailscale di sistema: officina resta più isolata, perché nella rete Tailscale entra solo Leggio e non tutto il PC.
+- **Prima volta**: il ponte mostra un link (e un QR) per aggiungere il dispositivo al tuo account Tailscale; l'identità resta nella chiavetta (`.leggio/dati/tailscale/`), le volte dopo parte da solo. Se perdi la chiavetta: console Tailscale › Machines › rimuovi `leggio-chiavetta`.
+- **Costo**: circa 30 MB per sistema (Windows e Linux), compilati in Actions; l'avviatore lo fa partire solo se c'è (opzione «anche da fuori casa»).
+
+Rischi: l'antivirus del PC ospite può segnalare un eseguibile non firmato (si documenta); la cartella con l'identità Tailscale sulla chiavetta va trattata come una chiave (è revocabile dalla console); serve la rete verso i server di coordinamento di Tailscale (uscita HTTPS 443, di solito libera).
+
+Fase in più (dopo la 2): `ponte/` in Go con `tsnet` (ListenTLS sulla 443 del nome MagicDNS → proxy verso 127.0.0.1:<porta di Leggio>), compilato per windows/amd64 e linux/amd64 nel workflow «Chiavetta», con la prova di avvio.

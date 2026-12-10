@@ -1,0 +1,71 @@
+# Leggio su chiavetta (versione portatile) — progetto
+
+Data: 2026-12-10. Stato: progetto, da costruire.
+
+## Obiettivo
+
+Portare Leggio su una chiavetta USB e usarlo su un altro PC (casa, papà) **senza installare niente** e senza diritti di amministratore: si inserisce la chiavetta, doppio clic sull'avviatore, si apre Leggio nel browser. Una sola chiavetta per **Windows 10/11 (64 bit)** e **Linux Fedora (x86_64)**.
+
+Decisioni dell'utente (2026-12-10):
+- **le due modalità insieme**: se sulla chiavetta ci sono i modelli, Leggio elabora anche canzoni nuove; altrimenti solo suona (libreria, Suona, spartito, mixer, Modifica, Stampa/PDF);
+- **sistemi**: Windows e Linux Fedora.
+
+## Com'è fatta la chiavetta
+
+```
+LEGGIO (exFAT)
+  Avvia Leggio.cmd            Windows: doppio clic
+  avvia-leggio.sh             Linux: «sh avvia-leggio.sh» (exFAT non ha il permesso di esecuzione)
+  LEGGIMI.txt                 come si usa, in italiano
+  Leggio/
+    windows/python/           Python portatile per Windows (python-build-standalone 3.11) + librerie
+    linux/python/             Python portatile per Linux x86_64 + librerie
+    app/                      codice di Leggio (pc/leggio e www), uguale per i due sistemi
+    modelli/                  pesi dei modelli (facoltativi: senza, solo modalità «suona»)
+    canzoni/                  la libreria: viaggia con la chiavetta
+    dati/                     impostazioni, ffmpeg estratto, cache (al posto di %LOCALAPPDATA%)
+```
+
+- **File system exFAT**: lo leggono e scrivono sia Windows sia Fedora; FAT32 no (file oltre 4 GB, nomi), NTFS su Linux è meno sicuro.
+- **Spazio (stima da verificare)**: librerie complete circa 2,5 GB per sistema, modelli circa 3,3 GB (separatori 1,2, melodia 0,4, Whisper 1,6, accordi 0,01), codice e Python 0,1 GB. Tutto: circa 8,5 GB più le canzoni → **chiavetta da 32 GB, USB 3**. Solo «suona» per i due sistemi: circa 1 GB.
+- **Niente tracce sul PC ospite**: libreria, impostazioni e file temporanei nella chiavetta (`LEGGIO_DATI`, `TMP` puntati a `Leggio/dati`). Il browser ricorda solo le scelte della pagina (strumento, guida vista) come per qualsiasi sito.
+
+## Avviatori
+
+- Trovano la propria cartella, impostano `LEGGIO_DATI`, `LEGGIO_LIBRERIA`, `LEGGIO_MODELLI`, `PLAYWRIGHT_BROWSERS_PATH` (Chromium per i PDF automatici, se presente) e avviano `python -m leggio server --solo-locale` con il Python del sistema giusto.
+- **Solo sul PC per impostazione predefinita** (`127.0.0.1`): sul PC ospite non si apre nessuna porta e Windows non chiede il firewall. Con l'opzione «anche dal tablet» (`Avvia Leggio (tablet).cmd`) ascolta in rete come oggi.
+- Porta libera da 8000 in su; aprono il browser predefinito (`start` / `xdg-open`) su `http://localhost:<porta>`.
+- La finestra resta aperta: chiuderla ferma Leggio. Messaggi in italiano.
+
+## Modalità «suona» e «completa»
+
+- All'avvio il server controlla le librerie (torch, audio-separator, faster-whisper, madmom) e i pesi (`pipeline.pesi_mancanti`). Se manca qualcosa, la pagina **nasconde «Carica canzone»** e mostra «Su questo PC Leggio può solo suonare: le canzoni nuove si elaborano su officina o con la cartella Drive». API: `GET /api/capacita` → `{"elabora": bool, "motivo": "..."}`.
+- Le librerie pesanti si caricano già solo quando si elabora (verificato: `server/app.py` → `pipeline` importa i moduli, che importano torch e i modelli dentro le funzioni). Da confermare con una prova di avvio senza torch.
+
+## Come si prepara la chiavetta
+
+1. **GitHub Actions** (workflow «Chiavetta», manuale e a ogni rilascio) costruisce due archivi **senza modelli** e senza canzoni, e li pubblica in una Release:
+   - `leggio-windows.zip`: Python portatile Windows + librerie (madmom compilato sul runner Windows) + codice;
+   - `leggio-linux.tar.gz`: lo stesso per Linux x86_64 (runner Ubuntu; glibc più vecchia di Fedora, quindi compatibile).
+   Ogni archivio si prova sul runner: si estrae, si avvia il server, `GET /api/canzoni` e `GET /api/capacita` devono rispondere.
+   I modelli **non** vanno in una Release pubblica: il repository è pubblico e il peso RMVPE non ha una licenza chiara (vedi `docs/prove/2026-12-confronto-modelli.md`).
+2. **Su officina** un comando prepara la chiavetta:
+   ```
+   .venv\Scripts\python.exe -m leggio chiavetta E:\ [--senza-modelli] [--con-canzoni] [--solo-windows | --solo-linux]
+   ```
+   Scarica gli archivi dall'ultima Release (con sha256), li estrae, copia `pc\modelli` (se non `--senza-modelli`) e le canzoni scelte, scrive avviatori e LEGGIMI. Controlla lo spazio libero prima di cominciare e che la chiavetta sia exFAT.
+3. **Aggiornare** la chiavetta: lo stesso comando sostituisce `app/` e le librerie, lascia `canzoni/`, `modelli/` e `dati/`.
+
+## Rischi da verificare
+
+- **exFAT su Fedora**: il Python portatile va eseguito da una chiavetta montata da udisks; se il montaggio fosse `noexec` serve copiare `linux/python` in una cartella temporanea del PC ospite (l'avviatore lo fa da solo, con un messaggio). Da provare sul muletto (Fedora Kinoite 45).
+- **Visual C++ runtime** su Windows: python-build-standalone porta il suo; torch e onnxruntime potrebbero chiedere `msvcp140.dll`. Se manca sul PC ospite, si mettono le DLL ridistribuibili accanto al Python (consentito dalla licenza Microsoft).
+- **Prestazioni**: da chiavetta USB 2 il caricamento dei modelli (1–2 GB) è lento; per suonare non cambia niente.
+- **Antivirus** sul PC ospite: un `.cmd` che avvia Python da una chiavetta può essere segnalato. Si documenta.
+
+## Fasi
+
+1. Percorsi configurabili (`LEGGIO_DATI`, `LEGGIO_LIBRERIA`, `LEGGIO_MODELLI`), `--solo-locale`, `/api/capacita` e pagina senza «Carica canzone» in modalità suona. Test.
+2. Workflow «Chiavetta» con i due archivi e la prova di avvio sul runner.
+3. Comando `leggio chiavetta` su officina, avviatori, LEGGIMI.
+4. Prova vera: PC di casa (Windows) e muletto (Fedora). Documentazione in `docs/funzioni/chiavetta.md`.

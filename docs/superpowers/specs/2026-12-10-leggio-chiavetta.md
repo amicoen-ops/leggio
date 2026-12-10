@@ -51,6 +51,17 @@ LEGGIO (exFAT)
 
 ## Come si prepara la chiavetta
 
+**Cartella di raccolta su Google Drive (creata il 2026-12-10, scelta dell'utente):** «Leggio - Chiavetta» nella radice di «Il mio Drive» di amicoen@gmail.com (privata). Contiene tutto il necessario, diviso come la chiavetta:
+
+| Cartella | Cosa | Stato |
+|---|---|---|
+| `1 - modelli` | il contenuto di `pc\modelli` di officina (`separatori\`, `whisper\`, `rmvpe.pt`, `btc_model_large_voca.pt`), circa 3,3 GB | da caricare da officina (drive.google.com, trascinare) |
+| `2 - programma Windows` | `leggio-windows.zip` | vuota fino alla fase 2 (workflow «Chiavetta») |
+| `3 - programma Linux Fedora` | `leggio-linux.tar.gz` | vuota fino alla fase 2 |
+| `4 - canzoni (facoltativo)` | cartelle di canzoni già elaborate da `Documenti\Leggio\canzoni` | facoltativa |
+
+Più `LEGGIMI - cosa mettere qui.txt` con le stesse istruzioni. I modelli stanno su Drive e non in una Release perché il repository è pubblico e RMVPE non ha una licenza chiara. Il comando `leggio chiavetta` (fase 3) prenderà i modelli da qui o da `pc\modelli`.
+
 1. **GitHub Actions** (workflow «Chiavetta», manuale e a ogni rilascio) costruisce due archivi **senza modelli** e senza canzoni, e li pubblica in una Release:
    - `leggio-windows.zip`: Python portatile Windows + librerie (madmom compilato sul runner Windows) + codice;
    - `leggio-linux.tar.gz`: lo stesso per Linux x86_64 (runner Ubuntu; glibc più vecchia di Fedora, quindi compatibile).

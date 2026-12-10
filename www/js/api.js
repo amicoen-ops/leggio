@@ -106,7 +106,9 @@ export async function carica(file, opzioni = {}, suAvanzamento) {
     dati.append("senza_internet", String(!!opzioni.senzaInternet));
     const x = new XMLHttpRequest();
     x.open("POST", "/api/canzoni");
+    let inviato = 0; // frazione già partita: dice a che punto si rompe l'invio
     x.upload.onprogress = (e) => {
+      if (e.lengthComputable) inviato = e.loaded / e.total;
       if (suAvanzamento && e.lengthComputable) suAvanzamento(e.loaded / e.total);
     };
     x.onload = () => {
@@ -115,7 +117,9 @@ export async function carica(file, opzioni = {}, suAvanzamento) {
       if (x.status >= 200 && x.status < 300) risolvi(corpo);
       else rifiuta(new Error(messaggio(x.status, corpo)));
     };
-    x.onerror = () => rifiuta(new Error("Server non raggiungibile"));
+    x.onerror = () => rifiuta(new Error(inviato > 0
+      ? `Invio interrotto al ${Math.round(inviato * 100)}% (${(contenuto.size / 1048576).toFixed(1)} MB): collegamento con il PC caduto`
+      : "Server non raggiungibile"));
     x.send(dati);
   });
 }

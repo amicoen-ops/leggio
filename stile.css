@@ -1,0 +1,5 @@
+body{margin:0;font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;background:#14171c;color:#e8e6e1}
+main{max-width:720px;margin:0 auto;padding:40px 22px 60px}
+h1{color:#ffd21e;margin:.2em 0}h2{color:#ffd21e;font-size:1.15em;margin-top:1.8em}
+a{color:#ffd21e}header{display:flex;align-items:center;gap:14px}header img{width:56px;height:56px}
+.nota{color:#a9a59c;font-size:.9em;margin-top:3em;border-top:1px solid #333;padding-top:1em}

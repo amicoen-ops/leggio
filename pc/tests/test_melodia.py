@@ -339,3 +339,23 @@ def test_pesi_rmvpe_mancanti_errore_in_italiano(tmp_path, monkeypatch):
     with pytest.raises(ErroreLeggio, match="rmvpe.pt") as e:
         melodia._rmvpe()
     assert str(tmp_path) in str(e.value)
+
+
+def test_passaggio_fitto_una_nota_per_casella_senza_spingere_avanti():
+    # 8 semicrome in un battito (0,0625 s l'una) e poi una nota sul battito dopo:
+    # con griglia 8 restano al massimo 2 note nel battito e la nota dopo resta al suo posto
+    ritmo = _ritmo()
+    corse = [Nota(60 + k, 1.0 + k * 0.0625, 1.0 + (k + 1) * 0.0625) for k in range(8)]
+    q = quantizza(corse + [Nota(72, 1.5, 2.0)], ritmo, 8)
+    suonate = [(n.midi, n.pos, n.durata) for n in q if n.midi is not None]
+    assert len([s for s in suonate if s[1] < 2]) <= 2
+    assert (72, 2, 2) in suonate
+    assert all(s == 8 for s in _somme(q).values())
+
+
+def test_griglia_4_un_quarto_per_casella():
+    ritmo = _ritmo()
+    note = [Nota(69, 1.0, 1.25), Nota(71, 1.25, 1.5), Nota(72, 1.5, 2.5)]
+    q = quantizza(note, ritmo, 4)
+    assert [(n.midi, n.pos, n.durata) for n in q if n.midi] == [(69, 0, 1), (72, 1, 2)]
+    assert all(s == 4 for s in _somme(q).values())

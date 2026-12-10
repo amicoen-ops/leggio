@@ -1,7 +1,12 @@
 package it.amicoen.leggio;
 
+import android.content.Context;
 import android.os.Bundle;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.view.View;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
 import android.view.WindowManager;
 import androidx.activity.EdgeToEdge;
 import androidx.core.graphics.Insets;
@@ -27,5 +32,21 @@ public class MainActivity extends BridgeActivity {
             v.setPadding(barre.left, barre.top, barre.right, barre.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
+        // la WebView non ha window.print(): la pagina «Stampa / PDF» chiama
+        // LeggioAndroid.stampa(titolo) e si apre la stampa di Android («Salva come PDF»)
+        getBridge().getWebView().addJavascriptInterface(new Stampa(), "LeggioAndroid");
+    }
+
+    private class Stampa {
+        @JavascriptInterface
+        public void stampa(String titolo) {
+            runOnUiThread(() -> {
+                String nome = (titolo == null || titolo.trim().isEmpty()) ? "Leggio" : titolo.trim();
+                WebView pagina = getBridge().getWebView();
+                PrintManager stampante = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                stampante.print(nome, pagina.createPrintDocumentAdapter(nome),
+                        new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+            });
+        }
     }
 }

@@ -78,7 +78,7 @@ python -m leggio elabora canzone.mp3 --out prove/risultati/canzone --veloce --li
 - `--lingua it`: forza la lingua del testo (predefinita: riconoscimento automatico).
 - `--testo file.txt`: testo da allineare, una riga per verso.
 - `--senza-internet`: non cerca il testo su LRCLIB; lo ricava dalla voce.
-- `--griglia 16`: sedicesimi invece di ottavi (unità per battuta in 4/4; predefinita 8).
+- `--griglia 4|8|16`: unità per battuta in 4/4 dello spartito; predefinita **4** (semplice, al massimo una nota per quarto). Si cambia anche dopo, dalla modalità Modifica.
 
 I risultati vanno in `pc/prove/risultati/` (ignorata da git): contengono i testi delle canzoni e non vanno mai committati.
 

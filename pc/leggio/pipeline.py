@@ -28,7 +28,7 @@ class Opzioni:
     qualita: str = "alta"
     lingua: str | None = None
     testo_incollato: str | None = None
-    griglia: int = 8
+    griglia: int = 4   # 4 = spartito semplice (una nota al massimo per quarto)
     modello_testo: str = "large-v3-turbo"
     testo_online: bool = True  # cerca il testo su LRCLIB (manda solo titolo, artista, durata)
     togli_sax: bool = False  # produce anche sax e base senza sax

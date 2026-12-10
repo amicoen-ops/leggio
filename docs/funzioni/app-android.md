@@ -7,7 +7,8 @@ L'app **Leggio** per telefono e tablet Android apre la pagina di Leggio servita 
 - **ricorda l'indirizzo del PC**: si scrive una volta sola;
 - **lo schermo resta acceso** finché l'app è aperta (utile sul leggio), senza il trucco del video della pagina web;
 - la pagina non finisce sotto la barra di stato, la barra di navigazione o la tastiera;
-- ha l'icona di Leggio e una guida iniziale.
+- ha l'icona di Leggio e una guida iniziale;
+- **Stampa / PDF** funziona: il tasto «Stampa / Salva PDF» apre la stampa di Android, dove si sceglie «Salva come PDF» (la WebView di Android non ha la stampa del browser: l'app le dà `LeggioAndroid.stampa(titolo)`).
 
 ## Cosa non fa
 
@@ -37,7 +38,8 @@ Ogni push su `main` che tocca l'app compila un APK nuovo (workflow «Compila APK
 - **Capacitor 9** (`package.json`, `capacitor.config.json`), Node 24 e Java 21. `webDir` è `app/`: `index.html` e `collega.js` (schermata dell'indirizzo e guida), con i caratteri copiati in `app/fonts/` (nessuna risorsa da internet).
 - `server.androidScheme = "http"` e `cleartext = true` (`network_security_config.xml` permette l'HTTP in chiaro): la pagina del PC è in HTTP. `allowNavigation: ["*"]`: l'indirizzo del PC si apre dentro l'app e non nel browser.
 - Il controllo «il PC risponde?» è un `fetch` di `/api/canzoni` con `mode: "no-cors"` e 5 s di attesa: il server non manda intestazioni CORS, ma una risposta (anche opaca) vuol dire che all'indirizzo c'è qualcuno.
-- `MainActivity.java`: `FLAG_KEEP_SCREEN_ON` e spazi per barre di sistema, ritaglio dello schermo e tastiera (`WindowInsetsCompat`).
+- `MainActivity.java`: `FLAG_KEEP_SCREEN_ON`, spazi per barre di sistema, ritaglio dello schermo e tastiera (`WindowInsetsCompat`), e l'interfaccia JavaScript `LeggioAndroid.stampa(titolo)` che apre `PrintManager` con `createPrintDocumentAdapter` della WebView (A4).
+- Collegamento da fuori casa: con **Tailscale** sul PC e sul telefono si scrive l'indirizzo Tailscale del PC (`100.x.y.z:8000` o il nome MagicDNS, es. `officina:8000`). Sul PC basta una regola del firewall che apra la porta 8000 solo alla rete Tailscale: `New-NetFirewallRule -DisplayName "Leggio (solo Tailscale)" -Direction Inbound -Protocol TCP -LocalPort 8000 -RemoteAddress 100.64.0.0/10 -Action Allow -Profile Any`.
 - Icona e schermata d'avvio generate da `www/icona.svg` (sfondo `#14171c`).
 - In `localStorage` dell'app: `leggio.app.indirizzo` e `leggio.app.guida`.
 - Test: `www/test/app-collega.test.js` (`normalizzaIndirizzo`, `indirizzoBreve`) con `node --test "www/test/*.test.js"`.

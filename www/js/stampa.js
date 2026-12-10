@@ -45,6 +45,16 @@ export function nomeFile(titolo, tipo, strumento) {
   return `${pulito} - ${tipo === "spartito" ? "spartito" : "canzoniere"}${s ? ` ${s}` : ""}`;
 }
 
+// Dentro l'app Android la pagina non ha window.print(): c'è LeggioAndroid.stampa().
+function inApp() {
+  return typeof window !== "undefined" && !!window.LeggioAndroid && typeof window.LeggioAndroid.stampa === "function";
+}
+
+function stampa(titolo) {
+  if (inApp()) window.LeggioAndroid.stampa(titolo);
+  else print();
+}
+
 // --- vista
 
 function el(tag, classe, testo) {
@@ -124,11 +134,12 @@ export function mostraStampa(contenitore, id) {
   });
   const tStampa = tasto("Stampa / Salva PDF", "primario");
   tStampa.disabled = true;
-  tStampa.addEventListener("click", () => print());
+  tStampa.addEventListener("click", () => stampa(document.title));
   barra.append(indietro, titoloBarra, sceltaTipo, sceltaStrumento, tDoremi, tStampa);
 
-  const nota = el("p", "nota-stampa",
-    "Nella finestra di stampa scegli «Salva come PDF» per avere il file. Il foglio è come uscirà dalla stampante.");
+  const nota = el("p", "nota-stampa", inApp()
+    ? "Nella stampa di Android scegli «Salva come PDF» come stampante per avere il file. Il foglio è come uscirà dalla stampante."
+    : "Nella finestra di stampa scegli «Salva come PDF» per avere il file. Il foglio è come uscirà dalla stampante.");
   const avviso = el("p", "avviso");
   avviso.hidden = true;
   const foglio = el("article", "foglio");

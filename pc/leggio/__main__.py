@@ -133,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="non cercare il testo online (LRCLIB): lo ricava dalla voce")
     e.add_argument("--togli-sax", action="store_true",
                    help="separa anche il sax: tracce sax e base senza sax (più lento)")
-    e.add_argument("--griglia", type=int, choices=[8, 16], default=8, help="unità per battuta in 4/4 (8 o 16)")
+    e.add_argument("--griglia", type=int, choices=[4, 8, 16], default=4, help="unità per battuta in 4/4: 4 semplice (predefinita), 8 o 16")
     e.set_defaults(funzione=_elabora)
     v = sub.add_parser("server", help="avvia il server per il tablet")
     v.add_argument("--porta", type=int, default=8000, help="porta di ascolto (predefinita 8000)")

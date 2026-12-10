@@ -18,7 +18,7 @@ from .armonia import STRUMENTI, analizza, trasporta
 from .modello import Accordo, Parola, Riga, Song
 
 EPS = 1e-6
-GRIGLIE = (8, 16)
+GRIGLIE = (4, 8, 16)
 OTTAVE = (-2, -1, 0, 1, 2)
 
 
@@ -280,13 +280,13 @@ def cambia_testo(song: Song, r: int, testo: str) -> Song:
 
 def cambia_spartito(song: Song, griglia: int | None = None, ottava: int | None = None,
                     strumento: str = "concert", ottava_automatica: bool = False) -> Song:
-    """Griglia della quantizzazione (8 = crome, 16 = semicrome) e ottava dello spartito
+    """Griglia della quantizzazione (4 = semplice, 8 = crome, 16 = semicrome) e ottava dello spartito
     per lo strumento (−2…+2). `ottava_automatica` torna alla scelta del programma."""
     _strumento(strumento)
     nuova = song
     if griglia is not None:
         if griglia not in GRIGLIE or isinstance(griglia, bool):
-            raise ErroreModifica("La griglia può essere 8 (crome) o 16 (semicrome)")
+            raise ErroreModifica("La griglia può essere 4 (semplice), 8 (crome) o 16 (semicrome)")
         nuova = replace(nuova, griglia=griglia)
     ottave = dict(song.ottave)
     chiave = chiave_ottava(strumento)

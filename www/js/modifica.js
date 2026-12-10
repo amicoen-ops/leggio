@@ -89,10 +89,11 @@ export function creaModifica(opzioni) {
   const guida = el("p", "guida-modifica");
   const gSpartito = el("div", "gruppo-modifica");
   gSpartito.append(el("span", "etichetta-modifica", "Spartito"));
+  const tQuarto = tasto("1/4", "", "Griglia semplice, in quarti");
   const tOttavo = tasto("1/8", "", "Griglia in crome");
   const tSedicesimo = tasto("1/16", "", "Griglia in semicrome");
   const sceltaGriglia = el("div", "scelta");
-  sceltaGriglia.append(tOttavo, tSedicesimo);
+  sceltaGriglia.append(tQuarto, tOttavo, tSedicesimo);
   const tGiu = tasto("−", "", "Spartito un'ottava sotto");
   const valoreOttava = el("span", "valore-ottava", "…");
   const tSu = tasto("+", "", "Spartito un'ottava sopra");
@@ -116,8 +117,9 @@ export function creaModifica(opzioni) {
   function aggiornaPannello() {
     tOriginale.disabled = !modificata || occupato;
     const pronte = !!impostazioni && !occupato;
-    for (const b of [tOttavo, tSedicesimo, tGiu, tSu, tAuto]) b.disabled = !pronte;
+    for (const b of [tQuarto, tOttavo, tSedicesimo, tGiu, tSu, tAuto]) b.disabled = !pronte;
     if (impostazioni) {
+      premuto(tQuarto, impostazioni.griglia === 4);
       premuto(tOttavo, impostazioni.griglia === 8);
       premuto(tSedicesimo, impostazioni.griglia === 16);
       valoreOttava.textContent = testoOttava(impostazioni.ottava) + (impostazioni.automatica ? " (auto)" : "");
@@ -325,6 +327,7 @@ export function creaModifica(opzioni) {
   async function cambiaSpartito(richiesta) {
     if (await invia({ op: "spartito", ...richiesta })) await caricaImpostazioni();
   }
+  tQuarto.addEventListener("click", () => { if (impostazioni && impostazioni.griglia !== 4) cambiaSpartito({ griglia: 4 }); });
   tOttavo.addEventListener("click", () => { if (impostazioni && impostazioni.griglia !== 8) cambiaSpartito({ griglia: 8 }); });
   tSedicesimo.addEventListener("click", () => { if (impostazioni && impostazioni.griglia !== 16) cambiaSpartito({ griglia: 16 }); });
   tGiu.addEventListener("click", () => impostazioni && cambiaSpartito({ ottava: impostazioni.ottava - 1 }));

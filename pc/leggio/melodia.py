@@ -237,12 +237,50 @@ def _unisci_abbellimenti(eventi: list[list]) -> list[list]:
     return eventi
 
 
+def _una_nota_per_casella(note: list[Nota], xi, xf) -> list[list]:
+    """Una nota per casella della griglia: [midi, inizio, fine) in unità. Pura.
+
+    In ogni casella vince la nota che la occupa di più; una nota occupa una
+    casella se ne copre almeno metà, e in più sempre quella del suo attacco
+    arrotondato (così anche una nota cortissima ha la sua casella, se nessun'altra
+    la occupa di più). A parità vince la nota che comincia prima. Le caselle vinte
+    di fila dalla stessa nota diventano una nota sola; due note diverse restano
+    separate anche se uguali (note ribattute). Le note troppo fitte per la
+    griglia spariscono invece di spingere avanti quelle dopo: lo spartito resta
+    al suo posto e ha al massimo una nota per casella."""
+    migliori: dict[int, tuple[float, int]] = {}   # casella -> (punteggio, -indice)
+    for i, (a, b) in enumerate(zip(xi, xf)):
+        a, b = float(a), float(max(b, a))
+        attacco = _arrotonda(a)
+        for k in range(math.floor(a), max(math.ceil(b), attacco + 1)):
+            copre = max(0.0, min(b, k + 1) - max(a, k))
+            if k == attacco:
+                punteggio = copre + 1e-3
+            elif copre >= 0.5:
+                punteggio = copre
+            else:
+                continue
+            if k not in migliori or (punteggio, -i) > migliori[k]:
+                migliori[k] = (punteggio, -i)
+    eventi: list[list] = []
+    ultimo = None
+    for k in sorted(migliori):
+        i = -migliori[k][1]
+        if eventi and ultimo == i and eventi[-1][2] == k:
+            eventi[-1][2] = k + 1
+        else:
+            eventi.append([note[i].midi, k, k + 1])
+        ultimo = i
+    return eventi
+
+
 def quantizza(note: list[Nota], ritmo: Ritmo, griglia: int = 8) -> list[NotaQ]:
     """Note in secondi -> note sulla griglia delle battute. Pura.
 
     `battuta` conta da 1 dal primo tempo forte (0 = levare), `pos` da 0, in
-    unità di griglia (`griglia` = unità per battuta in 4/4). Le posizioni si
-    calcolano interpolando fra i battiti rilevati. Durata minima 1 unità;
+    unità di griglia (`griglia` = unità per battuta in 4/4: 4 semplice, 8, 16). Le
+    posizioni si calcolano interpolando fra i battiti rilevati. Una nota al
+    massimo per casella (vedi `_una_nota_per_casella`), durata minima 1 unità;
     lettura legata: pause < 1 battito assorbite dalla nota precedente (in
     tempo continuo, prima dell'arrotondamento); con griglia ≤ 8 una nota di 1
     unità fra due note uguali si fonde con loro. Le note a cavallo della
@@ -266,13 +304,7 @@ def quantizza(note: list[Nota], ritmo: Ritmo, griglia: int = 8) -> list[NotaQ]:
         if xi[i + 1] - xf[i] < u:
             xf[i] = max(xf[i], xi[i + 1])
 
-    eventi: list[list] = []  # [midi, inizio, fine) in unità dal primo tempo forte
-    fine_prec = -math.inf
-    for n, a, b in zip(note, xi, xf):
-        a = max(_arrotonda(a), fine_prec)
-        b = max(_arrotonda(b), a + 1)
-        eventi.append([n.midi, a, b])
-        fine_prec = b
+    eventi = _una_nota_per_casella(note, xi, xf)
     if griglia <= 8:
         eventi = _unisci_abbellimenti(eventi)
 

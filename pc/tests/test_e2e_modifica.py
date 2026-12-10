@@ -229,3 +229,44 @@ def test_stampa_spartito_e_canzoniere(server, tmp_path):  # noqa: F811
         pag.wait_for_selector(".riga .accordo")
         assert errori == []
         browser.close()
+
+
+def test_stampa_dall_app_android_e_griglia_semplice(server, tmp_path):  # noqa: F811
+    """Telefono con l'oggetto LeggioAndroid dell'app: il tasto chiama la stampa di
+    Android (non window.print) e lo spartito è largo come un A4. In Modifica c'è 1/4."""
+    sync = pytest.importorskip("playwright.sync_api")
+    fuori = _fuori(tmp_path)
+    with sync.sync_playwright() as p:
+        browser = _browser(p)
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
+                                  is_mobile=True, has_touch=True)
+        ctx.add_init_script(GUIDA_VISTA)
+        ctx.add_init_script("localStorage.setItem('leggio.stampa.tipo', 'spartito');"
+                            "localStorage.setItem('leggio.strumento', 'mib');"
+                            "window.LeggioAndroid = { stampa: (t) => { window.__stampato = t; } };"
+                            "window.print = () => { window.__printBrowser = true; };")
+        pag = ctx.new_page()
+        errori = []
+        pag.on("pageerror", lambda e: errori.append(str(e)))
+        pag.goto(server + "/#/stampa/prova-finta")
+        pag.wait_for_selector(".foglio .spartito-stampa svg")
+        pag.wait_for_function("!document.querySelector('.barra-stampa .primario').disabled")
+        assert "Android" in pag.inner_text(".nota-stampa")
+        larghezza = pag.evaluate("document.querySelector('.spartito-stampa').getBoundingClientRect().width")
+        assert larghezza > 650  # 186 mm, anche su uno schermo di 390 px
+        pag.screenshot(path=str(fuori / "telefono-stampa.png"))
+        pag.tap(".barra-stampa .primario")
+        assert pag.evaluate("window.__stampato") == "Canzone di prova - spartito Mi♭"
+        assert pag.evaluate("window.__printBrowser") is None
+
+        pag.goto(server + "/#/suona/prova-finta")
+        pag.wait_for_selector(".riga .accordo", state="attached")
+        pag.tap(".apri-altro")
+        pag.tap(".menu-altro >> text=Modifica accordi e testo")
+        pag.wait_for_function("!document.querySelector('[aria-label=\"Griglia semplice, in quarti\"]').disabled")
+        pag.tap('[aria-label="Griglia semplice, in quarti"]')
+        pag.wait_for_function(
+            "document.querySelector('[aria-label=\"Griglia semplice, in quarti\"]').getAttribute('aria-pressed') === 'true'")
+        pag.screenshot(path=str(fuori / "telefono-griglia-quarti.png"))
+        assert errori == []
+        browser.close()

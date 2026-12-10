@@ -34,7 +34,7 @@ Sotto la barra compare un pannello giallo; la riproduzione si ferma e il testo n
 - **Spostare un accordo**: «Sposta», poi si tocca un'altra parola **della stessa riga** (toccando di nuovo la stessa parola, o con Esc, si annulla). Non si può scavalcare un altro cambio d'accordo, né spostare l'accordo che continua dalla riga prima.
 - **Righe strumentali** (`| C | G |`): si tocca l'accordo di una battuta e si sceglie quello nuovo; cambia solo quella battuta.
 - **Testo di una riga**: «Modifica il testo della riga». Con lo stesso numero di parole restano i tempi di prima (il karaoke resta preciso); se cambia il numero di parole, il tempo della riga si divide fra le parole nuove in proporzione alla lunghezza. Una riga non può restare vuota.
-- **Spartito**: **1/8 ⇄ 1/16** sceglie la griglia della melodia (crome o semicrome: con 1/16 si vedono più dettagli ritmici, ma lo spartito è più fitto); **Ottava − / +** sposta lo spartito dello strumento scelto di un'ottava (da −2 a +2); **Auto** torna all'ottava scelta dal programma (per Si♭ e Mi♭ quella più comoda per il sax). L'ukulele usa l'ottava di Concert.
+- **Spartito**: **1/4 · 1/8 · 1/16** sceglie la griglia della melodia: **1/4 semplice** (al massimo una nota per quarto: la più leggibile, anche sul telefono; predefinita per le canzoni nuove), 1/8 crome, 1/16 semicrome (più dettagli ritmici, spartito più fitto). In ogni casella della griglia resta **una sola nota**, quella che suona di più; le note troppo fitte spariscono invece di spingere avanti le altre; **Ottava − / +** sposta lo spartito dello strumento scelto di un'ottava (da −2 a +2); **Auto** torna all'ottava scelta dal programma (per Si♭ e Mi♭ quella più comoda per il sax). L'ukulele usa l'ottava di Concert.
 - **Torna all'originale**: dopo una conferma, rimette la canzone com'era dopo l'elaborazione (accordi, testo, griglia e ottave).
 - **Fine** chiude la modalità Modifica.
 
@@ -47,7 +47,7 @@ Una pagina con un foglio bianco, come uscirà dalla stampante:
 - **Spartito**: la melodia con accordi e sillabe, per Concert, Si♭ o Mi♭ (con Ukulele si stampa lo spartito Concert).
 - **Canzoniere**: testo con gli accordi sopra le parole e le righe strumentali; con **Ukulele** in alto ci sono i diagrammi di tutti gli accordi della canzone. **Do-Re-Mi** scrive gli accordi con i nomi italiani.
 
-**Stampa / Salva PDF** apre la finestra di stampa del browser: per avere il file si sceglie **«Salva come PDF»** come stampante. Il nome proposto è, per esempio, «Titolo - spartito Si♭». Funziona dal PC e dal tablet; non serve installare niente.
+**Stampa / Salva PDF** apre la finestra di stampa del browser (nell'app Android la stampa di Android): per avere il file si sceglie **«Salva come PDF»** come stampante. Lo spartito si disegna sempre largo come la pagina A4, anche dal telefono (a video il foglio scorre di lato). Per suonare il PDF sulla base senza il canto: nel **Mixer** si abbassano a zero Voce e Cori. Il nome proposto è, per esempio, «Titolo - spartito Si♭». Funziona dal PC e dal tablet; non serve installare niente.
 
 ## Cosa non fa
 

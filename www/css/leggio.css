@@ -379,14 +379,17 @@ main.vista-stampa { max-width: none; padding: 0; gap: 0; }
 .foglio .diagramma .pallino { fill: #111; }
 .foglio .diagramma .vuota { stroke: #111; }
 .foglio .diagramma .primo-tasto { fill: #111; }
-.spartito-stampa { min-height: 40mm; }
+/* lo spartito si disegna sempre largo come la pagina A4 (210 − 2×12 mm): anche dal telefono
+   il PDF esce a pagina piena; a video, se lo schermo è stretto, il foglio scorre di lato */
+.foglio { overflow-x: auto; }
+.spartito-stampa { min-height: 40mm; width: 186mm; }
 
 @media print {
   @page { size: A4; margin: 12mm; }
   html, body { background: #fff !important; }
   main.vista-stampa { padding: 0; }
   .barra-stampa, .nota-stampa, .vista-stampa > .avviso { display: none !important; }
-  .foglio { width: auto; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }
+  .foglio { width: auto; margin: 0; padding: 0; box-shadow: none; border-radius: 0; overflow: visible; }
 }
 
 /* telefono in verticale: griglia degli accordi più stretta (dopo le regole generali) */
@@ -397,4 +400,13 @@ main.vista-stampa { max-width: none; padding: 0; gap: 0; }
   .piede-finestra .tasto { flex: 1 1 auto; }
   .anteprima-accordo { font-size: 24px; }
   .menu-altro { right: 8px; left: 8px; }
+}
+
+/* telefono: la barra della stampa va a capo (non usa la griglia della barra di Suona) */
+@media (max-width: 600px) {
+  .barra.barra-stampa { display: flex; flex-wrap: wrap; align-items: center; }
+  .barra-stampa .titolo { flex: 1 1 0; min-width: 0; }
+  .barra-stampa .scelta { flex: 1 1 100%; }
+  .barra-stampa .scelta .tasto { flex: 1; }
+  .barra-stampa .primario { flex: 1 1 100%; }
 }

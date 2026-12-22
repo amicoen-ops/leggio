@@ -75,6 +75,22 @@ dialog p + .comandi { margin-top: 14px; }
 select { flex: 1; min-width: 0; min-height: 48px; padding: 0 10px; font: 600 19px "Rajdhani", system-ui, sans-serif; border-radius: 12px; border: 1px solid var(--bordo); background: var(--pannello); color: var(--testo); }
 #comandi .velocita { flex: 1; }
 #comandi .campo { flex: 1.3; }
+#bpm { flex: 1; padding: 0 4px; border-color: transparent; background: none; white-space: nowrap; }
+#accompagna { font-size: 22px; min-height: 54px; }
+#crea[open] { display: flex; flex-direction: column; gap: 10px; }
+#crea { width: min(520px, calc(100vw - 16px)); max-height: 96dvh; padding: 14px; }
+#crea h3 { margin: 4px 0 0; font: 600 18px "Rajdhani", system-ui, sans-serif; color: var(--ciano); }
+#crea .riga { align-items: center; }
+#crea .campo { flex: 1 1 100%; }
+#crea > .campo { flex: none; }
+#crea-quanto { flex-wrap: nowrap; }
+#crea-svuota { padding: 0 10px; }
+#crea > .comandi:last-child { position: sticky; bottom: -14px; background: var(--pannello); padding: 8px 0 14px; margin-bottom: -14px; }
+#crea-loop:empty { display: none; }
+.pezzi { display: flex; flex-wrap: wrap; gap: 6px; }
+.pezzi button { padding: 0 12px; min-height: 44px; min-width: 48px; }
+#crea-giro { min-height: 44px; }
+#crea-giro button { border-color: var(--ciano); }
 #band button { padding: 0 4px; }
 #volumi summary { min-height: 40px; display: flex; align-items: center; color: var(--ciano); font-weight: 600; }
 #volumi label { display: flex; align-items: center; gap: 12px; min-height: 44px; }

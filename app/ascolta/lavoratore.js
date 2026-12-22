@@ -2,6 +2,7 @@
 // Tutto sul telefono: niente rete, l'audio non viene registrato né inviato.
 import * as ort from "../vendor/onnxruntime/ort.js";
 import { BANDE, RIGHE, Spettro } from "./spettro.js";
+import { Ritmo } from "./ritmo.js";
 import { Giri, LineaDelTempo, trovaGiro } from "./giro.js";
 
 const OGNI = 0.5;          // secondi fra due analisi
@@ -9,6 +10,7 @@ const OGNI_GIRO = 4;       // il giro si cerca ogni 4 analisi (2 s)
 const SILENZIO = 0.0012;   // valore efficace sotto cui non sta suonando niente
 
 let rete = null, spettro = null, linea = new LineaDelTempo(), giri = new Giri();
+let ritmo = null, velocita = null;
 let porta = null, frequenza = 48000, ultimaAnalisi = 0, conta = 0, occupato = false, corsa = 0;
 
 const byte = async (url) => {
@@ -25,7 +27,7 @@ async function carica() {
 }
 
 function azzera() {
-  corsa++; spettro = new Spettro(frequenza); linea = new LineaDelTempo(); giri = new Giri();
+  corsa++; spettro = new Spettro(frequenza); ritmo = new Ritmo(frequenza); velocita = null; linea = new LineaDelTempo(); giri = new Giri();
   ultimaAnalisi = 0; conta = 0;
 }
 
@@ -41,8 +43,9 @@ async function analizza() {
     if (mia !== corsa) return; // nel frattempo si è ricominciato da capo
     linea.aggiungi(uscita.prob.data, f.ultima, f.piene, silenzio);
     if (conta++ % OGNI_GIRO === 0 && !silenzio) giri.aggiungi(trovaGiro(linea));
+    if (conta % OGNI_GIRO === 0) velocita = ritmo.aggiorna();
     postMessage({
-      tipo: "accordi", t, volume, ora: linea.ora, tonalita: linea.tonalita,
+      tipo: "accordi", t, volume, velocita, ora: linea.ora, tonalita: linea.tonalita,
       storia: linea.accordi().filter((a) => a.accordo >= 0).slice(-8).map((a) => a.accordo),
       giri: giri.lista, attuale: giri.attuale,
     });
@@ -59,6 +62,6 @@ onmessage = async ({ data }) => {
     if (porta) porta.close();
     porta = data.porta;
     const vecchi = giri; frequenza = data.frequenza; azzera(); giri = vecchi;
-    porta.onmessage = (e) => { spettro.aggiungi(e.data); analizza(); };
+    porta.onmessage = (e) => { spettro.aggiungi(e.data); ritmo.aggiungi(e.data); analizza(); };
   } else if (data.tipo === "azzera") azzera();
 };

@@ -25,6 +25,16 @@ Tutto si calcola sul telefono: **non servono né il PC né internet**, e l'audio
 
 Se si passa a un'altra app il microfono si spegne da solo. Strumento e Do-Re-Mi restano scelti anche le volte dopo.
 
+### Accompagnami
+
+Quando il giro è sullo schermo, **Accompagnami** spegne il microfono e fa partire la band su quegli accordi: velocità letta dai colpi della musica, durate a battute intere, tonalità sentita, stile scelto in base alla velocità. Si può cambiare tutto mentre suona e, se piace, **Salva il giro**. **Chiudi** torna al giro sentito. Se la velocità è il doppio o la metà di quella giusta, toccare il numero dei bpm.
+
+Con più giri, **Alterna** passa da solo dall'uno all'altro ogni 32 battiti circa.
+
+### Crea un giro
+
+Dalla schermata iniziale, senza ascoltare niente: tonalità, velocità (anche con **Batti il tempo**), un giro pronto o accordi scelti fra quelli della tonalità, stile automatico o a scelta. **Suona** costruisce l'accompagnamento. Toccando **Usa** su un loop senza un giro aperto si parte dalla velocità del loop.
+
 ### Salvare un giro e suonarlo
 
 1. Con il giro sullo schermo toccare **Salva il giro** e scrivere un nome. Se i giri sono più d'uno (strofa, ritornello) si sceglie quali tenere.
@@ -45,7 +55,7 @@ Il giro salvato si suona con batteria, basso e chitarra, che seguono gli accordi
 
 Il menu **Suoni e loop** elenca loop e strumenti: **Ascolta** li fa sentire, **Scarica** li tiene sul telefono, **Usa** li mette nel giro aperto (loop) o nella band (strumenti). Per l'elenco e per scaricare serve internet; quello che è scaricato funziona senza rete.
 
-**Carica un loop dal telefono** prende un file audio (fino a 90 secondi). Velocità e battiti si ricavano dal nome («90bpm») o dalla durata; se non tornano, **Battiti ÷2 / ×2**. **Tono** lo sposta di semitoni. Il file resta solo sul telefono.
+**Carica un loop dal telefono** prende un file audio (fino a 90 secondi). Velocità e battiti si ricavano dal nome («90bpm») o dalla durata; se non tornano, **Battiti ÷2 / ×2**. Se nel nome c'è la tonalità («Am», «C#min») il loop si porta da solo in quella del giro, trasporto compreso. **Tono** lo sposta di altri semitoni. Il file resta solo sul telefono.
 
 Il loop si adatta alla velocità del giro senza cambiare intonazione e parte sul battito.
 
@@ -63,7 +73,7 @@ Di solito è lo stesso giro in un'altra tonalità: i siti di accordi trasportano
 - Non c'è ancora la registrazione di quello che suoni (il «looper» del Trio+).
 
 - I giri salvati e i loop scaricati stanno solo nell'app: **disinstallandola si perdono**. Per aggiornare senza disinstallare serve la chiave di firma fissa (vedi [app-android.md](app-android.md), «Aggiornamenti e firma»).
-- La velocità di un giro salvato è stimata dalle durate sentite: può risultare la metà o il doppio, e nei brani in 3/4 i battiti possono essere sbagliati.
+- La velocità è giusta (entro l'1,5%) su 5 canzoni vere su 5, con il microfono del telefono simulato. Con musica senza colpi si stima dalle durate degli accordi e può risultare la metà o il doppio; nei brani in 3/4 i battiti possono essere sbagliati.
 
 - L'accordo arriva con circa mezzo secondo di ritardo: conviene suonare seguendo il giro.
 - Non è infallibile. Misura su 5 canzoni vere, con il microfono del telefono simulato (pochi bassi, eco, fruscio, volume basso) e confronto con gli accordi trovati da Leggio sul PC: accordo uguale nel 59-85% del tempo. Gli errori tipici sono accordi parenti (La♭m e Si) e, nel blues e nel rock con molte settime, maggiore e minore scambiati.
@@ -81,6 +91,7 @@ Di solito è lo stesso giro in un'altra tonalità: i siti di accordi trasportano
   - `giro.js` linea del tempo (90 s), periodo per autosomiglianza delle probabilità, media delle ultime ripetizioni, accordi con Viterbi ad anello;
   - `armonia.js` nomi, tonalità, posizioni sugli strumenti; `disegni.js` SVG;
   - `salvati.js` giri in `localStorage` (`leggio.ascolta.salvati`), da secondi a battiti; si salvano gli accordi sentiti, il trasporto è a parte;
+  - `ritmo.js` velocità dai colpi (quattro bande, autocorrelazione degli ultimi 30 s); `crea.js` giri pronti, scelta dello stile e finestra «Crea un giro»;
   - `suonatore.js` suona band, battito e loop (WebAudio), a tempo sull'orologio dell'audio;
   - `banda.js` stili e note della band, battito per battito (senza audio);
   - `suoni/` campioni della band (CC0), fatti da `scripts/prepara-suoni.py`;

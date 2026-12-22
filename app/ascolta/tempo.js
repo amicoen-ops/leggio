@@ -91,6 +91,18 @@ function ritardo(prima, dopo, frame, margine) {
   return dove * PASSO;
 }
 
+const LETTERE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+// Tonalità scritta nel nome («Am», «C#min», «F maj», o una lettera in fondo): la sua
+// tonica maggiore relativa (0-11), così La minore e Do sono la stessa. null: non c'è.
+export function tonalitaDalNome(file) {
+  const t = ` ${file.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[_\-()[\],]+/g, " ")} `;
+  const m = / ([A-G])([#♯b♭]?) ?(minor|min|m|major|maj) /.exec(t) || / ([A-G])([#♯b♭])() /.exec(t) || / ([A-G])()()$/.exec(t.replace(/ \d{2,3} ?bpm /i, " ").trimEnd());
+  if (!m) return null;
+  return (LETTERE[m[1]] + (/[#♯]/.test(m[2]) ? 1 : m[2] ? 11 : 0) + (/^m(in|inor)?$/.test(m[3]) ? 3 : 0)) % 12;
+}
+// Semitoni (da −5 a 6) per portare un loop da una tonalità a quella del giro.
+export const semitoniVerso = (da, a) => { const d = ((a - da) % 12 + 12) % 12; return d > 6 ? d - 12 : d; };
+
 // Battiti e velocità di un loop caricato dall'utente, dal nome del file e dalla durata.
 // Dà {nome, bpm, battiti, durata}: `durata` è la parte che si ripete.
 export function capisci(file, secondi) {

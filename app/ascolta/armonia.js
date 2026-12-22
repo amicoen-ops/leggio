@@ -1,7 +1,7 @@
 // Accordi semplici come numeri: 0-11 maggiori (0 = Do), 12-23 minori, -1 nessuno.
 
 export const NESSUNO = -1;
-const mod12 = (n) => ((n % 12) + 12) % 12;
+export const mod12 = (n) => ((n % 12) + 12) % 12;
 export const radice = (a) => a % 12;
 export const minore = (a) => a >= 12;
 // fondamentale, terza, quinta

@@ -299,3 +299,64 @@ test("catalogo: tutte le voci sono valide e i file sono quelli", async () => {
   }
   assert.ok(!voceValida({ ...voci[0], file: "../x.ogg" }) && !voceValida({ ...voci[0], bpm: "100" }) && !voceValida(null));
 });
+
+import { accordiDi, battuta, proposte, stileAdatto, tonalitaDi } from "../../app/ascolta/crea.js";
+import { Ritmo } from "../../app/ascolta/ritmo.js";
+
+test("ritmo: legge la velocità dai colpi, anche con fruscio; silenzio e tappeto non ne hanno una", () => {
+  for (const bpm of [72, 96, 126, 142]) {
+    const r = new Ritmo(48000), uno = 48000 * 60 / bpm, x = new Float32Array(48000 * 20);
+    let seme = 1;
+    for (let i = 0; i < x.length; i++) {
+      seme = (seme * 16807) % 2147483647;
+      const n = seme / 2147483647 - 0.5, b = Math.floor(i / uno), t = (i % uno) / 48000, m = (i % (uno / 2)) / 48000;
+      x[i] = 0.004 * n + 0.1 * Math.sin(2 * Math.PI * (b % 2 ? 190 : 70) * t) * Math.exp(-20 * t) + 0.03 * n * Math.exp(-60 * m);
+    }
+    r.aggiungi(x);
+    assert.ok(Math.abs(r.velocita.bpm / bpm - 1) < 0.015, `${bpm} -> ${r.velocita.bpm}`);
+  }
+  const salta = new Ritmo(48000), lette = [142, 142.4, 71, 142.2];
+  Object.defineProperty(salta, "velocita", { get: () => ({ bpm: lette.shift() }) });
+  for (let i = 0; i < 3; i++) salta.aggiorna();
+  assert.ok(Math.abs(salta.aggiorna() - 142.2) < 0.01);
+  const muto = new Ritmo(48000);
+  assert.equal(muto.velocita, null);
+  muto.aggiungi(new Float32Array(48000 * 12));
+  assert.equal(muto.velocita, null);
+});
+
+test("battiti: comanda la velocità sentita", () => {
+  // 4 accordi da 4 battiti a 142: dalle sole durate sembrerebbe più lento
+  const g = sentito([C, 1.7], [G, 1.65], [Am, 1.75], [F, 1.66]), a = inBattiti(g, 142);
+  assert.equal(a.bpm, 142);
+  assert.deepEqual(a.accordi.map((s) => s.battiti), [4, 4, 4, 4]);
+  // velocità che non torna con il giro: si usano le durate
+  assert.ok(inBattiti(sentito([C, 0.6], [G, 0.6]), 40).accordi.every((s) => s.battiti >= 1));
+});
+
+test("crea: giri pronti nella tonalità, accordi della scala, stile dalla velocità", () => {
+  const la = tonalitaDi(9, false), lam = tonalitaDi(9, true);
+  assert.deepEqual(proposte(la).find((p) => p.nome === "Anni '60").giro.map((s) => nomeAccordo(s.accordo, la)), ["A", "F♯m", "D", "E"]);
+  assert.deepEqual(proposte(lam).find((p) => p.nome === "Andaluso").giro.map((s) => nomeAccordo(s.accordo, lam)), ["Am", "G", "F", "E"]);
+  assert.deepEqual(accordiDi(tonalitaDi(0, false)).map((a) => nomeAccordo(a, tonalitaDi(0, false))), ["C", "Dm", "Em", "F", "G", "Am", "B♭"]);
+  for (const t of [la, lam]) for (const p of proposte(t)) assert.equal(p.giro.reduce((x, s) => x + s.battiti, 0) % 4, 0, p.nome);
+  const pop = proposte(la)[0].giro, blues = proposte(la).find((p) => p.nome.startsWith("Blues")).giro;
+  assert.equal(stileAdatto(65, pop, la), "ballata"); assert.equal(stileAdatto(100, pop, la), "pop");
+  assert.equal(stileAdatto(126, pop, lam), "disco"); assert.equal(stileAdatto(150, pop, la), "rock");
+  assert.equal(stileAdatto(100, blues, la), "blues");
+  assert.equal(stileAdatto(100, [{ accordo: C, battiti: 3 }, { accordo: G, battiti: 3 }], null), "valzer");
+});
+
+test("batti il tempo: media degli ultimi colpi, dopo una pausa si riparte", () => {
+  assert.equal(battuta([0, 500, 1000]), null);
+  assert.equal(battuta([0, 500, 1000, 1500]), 120);
+  assert.equal(battuta([0, 300, 600, 900, 9000, 9600, 10200, 10800]), 100);
+});
+
+test("alterna: dopo la rullata si passa al giro seguente e poi si torna", () => {
+  const g = (a) => [{ accordo: a, battiti: 8 }, { accordo: F, battiti: 8 }], p = new Percorso([g(C), g(G)]);
+  p.alterna = true;
+  for (let i = 0; i < 4; i++) p.avanza();
+  const giri = Array.from({ length: 96 }, () => p.avanza().giro);
+  assert.deepEqual([0, 31, 32, 63, 64, 95].map((i) => giri[i]), [0, 0, 1, 1, 0, 0]);
+});

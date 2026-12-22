@@ -1,7 +1,8 @@
 // Menu «Suoni e loop»: si sfoglia il catalogo, si ascolta, si scarica sul telefono, si usa.
 // Anche i loop propri, presi dai file del telefono.
 import { catalogo, file, metti, scarica, togli, tutte } from "./magazzino.js";
-import { capisci } from "./tempo.js";
+import { nomeAccordo } from "./armonia.js";
+import { capisci, tonalitaDalNome } from "./tempo.js";
 
 const $ = (id) => document.getElementById(id);
 const PESO_MAX = 40e6, DURATA_MAX = 90;
@@ -130,9 +131,10 @@ async function caricaMio(f) {
     if (b.duration > DURATA_MAX) throw new Error("È troppo lungo per un loop (massimo un minuto e mezzo).");
     if (b.duration < 0.4) throw new Error("È troppo corto per un loop.");
     const c = capisci(f.name, b.duration);
-    await metti({ id: `mio-${Date.now()}`, tipo: "loop", descrizione: "", fonte: "Dal telefono", semitoni: 0, quando: Date.now(), dati, ...c });
+    await metti({ id: `mio-${Date.now()}`, tipo: "loop", descrizione: "", fonte: "Dal telefono", semitoni: 0, quando: Date.now(), dati, ...c, tonalita: tonalitaDalNome(f.name) });
     mie = await tutte(); casa.cambiate(mie);
-    dico(`«${c.nome}»: ${Math.round(c.bpm)} bpm, ${c.battiti} battiti. Se non torna, usa «Battiti ÷2» o «×2».`);
+    const t = tonalitaDalNome(f.name);
+    dico(`${t === null ? "" : `Tonalità ${nomeAccordo(t)} o ${nomeAccordo((t + 9) % 12 + 12)}: segue quella del giro. `}«${c.nome}»: ${Math.round(c.bpm)} bpm, ${c.battiti} battiti. Se non torna, usa «Battiti ÷2» o «×2».`);
   } catch (e) { dico(e.message, true); }
   disegna();
 }

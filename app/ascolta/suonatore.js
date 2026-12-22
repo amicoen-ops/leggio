@@ -10,6 +10,7 @@ export const CONTEGGIO = 4;
 export class Percorso {
   constructor(giri, quale = 0) {
     this.giri = giri; this.quale = quale; this.prossimo = null; this.conta = -CONTEGGIO;
+    this.alterna = false; // true: dopo circa 32 battiti passa da solo al giro seguente
     this.i = 0; this.b = 0; this.nel = 0; this.passata = 0; this.rullato = false;
   }
 
@@ -27,6 +28,7 @@ export class Percorso {
     // una rullata circa ogni 32 battiti, e sempre prima di cambiare giro
     const ogni = Math.max(1, Math.round(32 / totale)), riempi = this.prossimo !== null || (this.passata + 1) % ogni === 0;
     const dopo = (giro[this.i + 1] || this.giri[this.prossimo ?? this.quale][0]).accordo;
+    if (this.alterna && this.giri.length > 1 && riempi && this.prossimo === null && this.nel === 0) this.prossimo = (this.quale + 1) % this.giri.length;
     const out = { giro: this.quale, indice: this.i, battito: this.b, accordo: s.accordo, battiti: s.battiti, nel: this.nel, totale, dopo, riempi, crash: this.nel === 0 && this.rullato };
     this.nel++;
     if (++this.b >= s.battiti) {
@@ -68,6 +70,7 @@ export class Suonatore {
   constructor(giri, quale, opzioni) {
     this.opzioni = { ...opzioni };
     this.percorso = new Percorso(giri, quale);
+    this.percorso.alterna = !!opzioni.alterna;
     this.ctx = new AudioContext();
     this.uscita = new DynamicsCompressorNode(this.ctx, { threshold: -10, ratio: 6, attack: 0.004, release: 0.15 });
     this.uscita.connect(this.ctx.destination);
@@ -206,11 +209,11 @@ function chiedi(canali, frame, semitoni) {
 }
 
 // Da un loop del magazzino al suono alla velocità chiesta: {buffer, bpm, battiti}.
-export async function preparaLoop(voce, bpm) {
+export async function preparaLoop(voce, bpm, semitoni = voce.semitoni || 0) {
   const ctx = new OfflineAudioContext(1, 1, 44100), b = await ctx.decodeAudioData(voce.dati.slice(0));
   const n = Math.min(b.length, Math.round((voce.durata || voce.battiti * 60 / voce.bpm) * b.sampleRate)), frame = Math.round(voce.battiti * 60 / bpm * b.sampleRate);
   const canali = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, i) => b.getChannelData(i).slice(0, n));
-  const pronti = await chiedi(canali, frame, voce.semitoni || 0), buffer = new AudioBuffer({ length: frame, numberOfChannels: pronti.length, sampleRate: b.sampleRate });
+  const pronti = await chiedi(canali, frame, semitoni), buffer = new AudioBuffer({ length: frame, numberOfChannels: pronti.length, sampleRate: b.sampleRate });
   pronti.forEach((c, i) => buffer.copyToChannel(c, i));
   return { id: voce.id, buffer, bpm, battiti: voce.battiti };
 }

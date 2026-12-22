@@ -16,21 +16,23 @@ const chiaveNome = (nome) => pulisci(nome).toLocaleLowerCase("it");
 // Dai secondi sentiti ai battiti: si cerca quanti battiti ha il giro, con il tempo fra
 // 70 e 140. Prima si prova con accordi di battute intere (4 battiti), poi di mezze
 // battute, poi di battiti qualsiasi: le durate sentite sono imprecise di mezzo secondo.
-// Dà {bpm, accordi}.
-export function inBattiti(giro) {
+// `sentita` è la velocità letta dai colpi della musica, se c'è: allora comanda lei e le
+// durate dicono solo quanti battiti tocca a ogni accordo. Dà {bpm, accordi}.
+export function inBattiti(giro, sentita = null) {
   let migliore = null;
   for (let n = giro.accordi.length; n <= 128; n++) {
     const uno = giro.periodo / n, bpm = 60 / uno;
-    if (bpm < 70 || bpm > 140) continue;
+    if (sentita ? Math.abs(Math.log2(bpm / sentita)) > 0.12 : bpm < 70 || bpm > 140) continue;
     for (const [passo, peso] of [[4, 0], [2, 0.12], [1, 0.3]]) {
       if (n % passo) continue;
       const x = giro.accordi.map((s) => s.durata / (uno * passo)), q = x.map((v) => Math.max(1, Math.round(v)));
       if (q.reduce((t, v) => t + v, 0) * passo !== n) continue;
-      const voto = x.reduce((t, v, i) => t + Math.abs(v - q[i]), 0) / x.length + peso + 0.1 * Math.abs(Math.log2(bpm / 100));
+      const voto = x.reduce((t, v, i) => t + Math.abs(v - q[i]), 0) / x.length + peso + (sentita ? 4 * Math.abs(Math.log2(bpm / sentita)) : 0.1 * Math.abs(Math.log2(bpm / 100)));
       if (!migliore || voto < migliore.voto) migliore = { voto, n, uno, bpm, battiti: q.map((v) => v * passo) };
     }
   }
-  if (migliore) return { bpm: limitaBpm(migliore.bpm), accordi: giro.accordi.map((s, i) => ({ accordo: s.accordo, battiti: migliore.battiti[i] })) };
+  if (sentita && !migliore) return inBattiti(giro);
+  if (migliore) return { bpm: limitaBpm(sentita || migliore.bpm), accordi: giro.accordi.map((s, i) => ({ accordo: s.accordo, battiti: migliore.battiti[i] })) };
   // giro cortissimo o lentissimo: un battito per l'accordo più breve
   const uno = Math.min(...giro.accordi.map((s) => s.durata)); migliore = { uno, bpm: 60 / uno, n: Math.round(giro.periodo / uno) };
   const accordi = giro.accordi.map((s) => ({ accordo: s.accordo, battiti: Math.max(1, Math.round(s.durata / migliore.uno)) }));
@@ -53,8 +55,8 @@ export function inBattiti(giro) {
 
 // Durate per i pallini: 1 = l'accordo più breve. Passando dai battiti, le piccole
 // imprecisioni non diventano un pallino in più.
-export function pallini(giro) {
-  const b = giro.accordi[0].battiti ? giro.accordi.map((s) => s.battiti) : inBattiti(giro).accordi.map((s) => s.battiti);
+export function pallini(giro, sentita = null) {
+  const b = giro.accordi[0].battiti ? giro.accordi.map((s) => s.battiti) : inBattiti(giro, sentita).accordi.map((s) => s.battiti);
   const min = Math.min(...b);
   return b.map((x) => Math.round(x / min));
 }

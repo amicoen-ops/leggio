@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 
 const pronto = existsSync(new URL("../../app/vendor/soundtouch/soundtouch.js", import.meta.url));
-const { adatta, capisci } = pronto ? await import("../../app/ascolta/tempo.js") : {};
+const { adatta, capisci, semitoniVerso, tonalitaDalNome } = pronto ? await import("../../app/ascolta/tempo.js") : {};
 const SR = 44100, salta = pronto ? false : "manca «npm run prepara»";
 
 function colpi(bpm, battiti) { // un colpo per battito, 220 Hz che si spegne
@@ -47,4 +47,10 @@ test("loop: cambia l'intonazione, non il tempo; un suono fermo resta pulito", { 
   assert.ok(Math.abs(giri(adatta([x], n, 12)[0]) - 440) <= 5);
   const y = adatta([colpi(100, 8)], Math.round(8 * 0.6 * SR), 3)[0];
   assert.ok(attacchi(y, 8).every((v) => Math.abs(v) <= 10));
+});
+
+test("loop: tonalità dal nome, e quanto spostarlo per il giro", { skip: salta }, () => {
+  const casi = { "Guitar_90bpm_Am.wav": 0, "C#min pad 120.mp3": 4, "riff F maj.ogg": 5, "Bb_bass_100bpm.wav": 10, "groove 95 bpm E.wav": 4, "Drum loop 90bpm.wav": null, "A nice beat.wav": null, "D_120bpm.wav": 2 };
+  for (const [n, v] of Object.entries(casi)) assert.equal(tonalitaDalNome(n), v, n);
+  assert.deepEqual([semitoniVerso(0, 9), semitoniVerso(4, 0), semitoniVerso(0, 14), semitoniVerso(3, 3)], [-3, -4, 2, 0]);
 });

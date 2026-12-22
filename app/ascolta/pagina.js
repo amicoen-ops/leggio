@@ -1,11 +1,13 @@
 // Schermata «Ascolta e suona»: microfono, accordo di adesso, giro, giri salvati.
 import { NESSUNO, nomeAccordo, TRASPO_MAX, trasporta, trasportaTonalita, trasportoFacile } from "./armonia.js";
 import { STILE_BASE, STILI } from "./banda.js";
+import { apriCrea, preparaCrea, stileAdatto } from "./crea.js";
 import { disegno, STRUMENTI } from "./disegni.js";
 import { posizioneNelGiro } from "./giro.js";
 import { tutte } from "./magazzino.js";
 import { apriMenu, preparaMenu, silenzio } from "./menu-suoni.js";
 import { inBattiti, limitaBpm, NOME_MAX, pallini, Salvati } from "./salvati.js";
+import { semitoniVerso } from "./tempo.js";
 import { preparaLoop, Suonatore } from "./suonatore.js";
 
 const leggi = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -19,6 +21,8 @@ let stato = vuoto();
 let fissato = -1;       // giro scelto a mano (-1: segue la musica)
 let traspo = 0;         // semitoni su (+) o giù (−) rispetto a quello che si sente
 let brano = null;       // giro salvato aperto (null: si ascolta dal microfono)
+let sentito = null;     // quello che si stava ascoltando prima di «Accompagnami»
+let alterna = leggi("leggio.ascolta.alterna", "1") === "1";
 let suonatore = null;   // quando il brano aperto sta suonando
 const PARTI = ["batteria", "basso", "chitarra"];
 let banda = { parti: { batteria: true, basso: true, chitarra: true }, battito: false, volumi: { batteria: 0.8, basso: 0.8, chitarra: 0.8, loop: 0.7 }, strumenti: {} };
@@ -32,7 +36,7 @@ let magazzino = [];     // loop e strumenti scaricati
 const salvati = new Salvati();
 let lavoratore = null, pronto = null, audio = null, flusso = null, richiesta = 0;
 
-function vuoto() { return { ora: NESSUNO, t: 0, tonalita: null, storia: [], giri: [], attuale: -1 }; }
+function vuoto() { return { ora: NESSUNO, t: 0, tonalita: null, storia: [], giri: [], attuale: -1, velocita: null }; }
 
 function el(tag, classe, testo) {
   const e = document.createElement(tag);
@@ -67,10 +71,10 @@ function mostra() {
     n.replaceChildren();
     if (poi !== NESSUNO) n.append(el("span", "piccolo", "poi"), el("strong", "", nome(poi)));
   });
-  seCambia("giro", `${JSON.stringify(giro && giro.accordi)}|${comune}`, (n) => {
+  seCambia("giro", `${brano ? 0 : Math.round(stato.velocita || 0)}|${JSON.stringify(giro && giro.accordi)}|${comune}`, (n) => {
     n.replaceChildren();
     if (!giro) return;
-    const durate = brano ? giro.accordi.map((s) => s.battiti) : pallini(giro);
+    const durate = brano ? giro.accordi.map((s) => s.battiti) : pallini(giro, stato.velocita);
     n.style.setProperty("--colonne", String(giro.accordi.length <= 4 ? giro.accordi.length : Math.ceil(giro.accordi.length / 2)));
     for (const [i, s] of giro.accordi.entries()) {
       const c = el("div", "casella");
@@ -86,7 +90,7 @@ function mostra() {
   $("attesa").hidden = !!giro;
   $("attesa").textContent = !audio ? "Tocca «Ascolta» e fai suonare la musica vicino al telefono."
     : stato.storia.length ? "Cerco il giro: compare quando l'ho sentito almeno due volte." : "In ascolto…";
-  seCambia("giri", `${quale}|${fissato}|${JSON.stringify(stato.giri.map((g) => g.accordi.map((s) => s.accordo)))}|${comune}`, (n) => {
+  seCambia("giri", `${alterna}|${!!brano}|${quale}|${fissato}|${JSON.stringify(stato.giri.map((g) => g.accordi.map((s) => s.accordo)))}|${comune}`, (n) => {
     n.replaceChildren();
     if (stato.giri.length < 2) return;
     if (!brano) {
@@ -94,6 +98,12 @@ function mostra() {
       auto.type = "button"; auto.setAttribute("aria-pressed", String(fissato < 0));
       auto.onclick = () => { fissato = -1; mostra(); };
       n.append(auto);
+    }
+    else {
+      const b = el("button", "", "Alterna");
+      b.type = "button"; b.setAttribute("aria-pressed", String(alterna));
+      b.onclick = () => { alterna = !alterna; ricorda("leggio.ascolta.alterna", alterna ? "1" : "0"); if (suonatore) suonatore.percorso.alterna = alterna; mostra(); };
+      n.append(b);
     }
     stato.giri.forEach((g, i) => {
       const b = el("button", i === quale ? "scelto" : "", `${i + 1} · ${g.accordi.map((s) => nome(s.accordo)).join(" ")}`);
@@ -114,11 +124,15 @@ function mostra() {
   $("nota-traspo").textContent = !giro || !traspo ? ""
     : traspo < 0 && strumento === "ukulele" ? `Per suonare sopra il brano originale metti il capotasto al tasto ${-traspo}.`
       : "Tonalità diversa dal brano originale: per suonare da solo.";
-  $("salva").hidden = !!brano || !giro;
+  $("accompagna").hidden = !!brano || !giro;
+  $("salva").hidden = brano ? !brano.bozza : !giro;
   for (const id of ["comandi", "band", "riga-loop", "volumi", "gestione"]) $(id).hidden = !brano;
+  if (brano?.bozza) $("gestione").hidden = true;
   $("apri-suoni").hidden = !brano && !!(giro || audio);
+  $("apri-crea").hidden = !!(brano || giro || audio);
   if (brano) {
     $("bpm").textContent = `${brano.bpm} bpm`;
+    $("bpm").setAttribute("aria-label", `${brano.bpm} battiti al minuto: tocca per ${meta() ? "dimezzare" : "raddoppiare"}`);
     $("stile").value = STILI[brano.stile] ? brano.stile : STILE_BASE;
     const loop = magazzino.filter((v) => v.tipo === "loop");
     seCambia("loop", JSON.stringify(loop.map((v) => [v.id, v.nome])), (n) => {
@@ -135,7 +149,7 @@ function mostra() {
   }
   mostraSalvati(!brano && !giro && !audio);
   $("storia").textContent = stato.storia.map(nome).join("  ·  ");
-  $("tonalita").textContent = stato.tonalita ? `Tonalità: ${nome(stato.tonalita.tonica + (stato.tonalita.minore ? 12 : 0))}` : "";
+  $("tonalita").textContent = stato.tonalita ? `${!brano && stato.velocita && giro ? `${Math.round(stato.velocita)} bpm · ` : ""}Tonalità: ${nome(stato.tonalita.tonica + (stato.tonalita.minore ? 12 : 0))}` : "";
 }
 
 function mostraSalvati(si) {
@@ -163,11 +177,40 @@ function apri(b, quale = 0) {
   document.querySelector("main").scrollTop = 0;
 }
 
-function chiudi() { fermaSuono(); brano = null; traspo = 0; stato = vuoto(); tasto(); mostra(); }
+// Da una bozza si torna a quello che si era sentito.
+function chiudi() {
+  fermaSuono();
+  const prima = brano?.bozza ? sentito : null;
+  brano = null; sentito = null; traspo = prima?.traspo ?? 0; fissato = prima?.fissato ?? -1; stato = prima?.stato ?? vuoto();
+  tasto(); mostra();
+}
+
+// Le bozze (accompagnamento appena montato, giro creato) si salvano solo con un nome.
+function memorizza() {
+  if (brano.bozza) return;
+  try { salvati.salva(brano); } catch (e) { avviso(e.message); }
+}
+
+// Dal giro sentito all'accompagnamento: battiti e velocità dai colpi, stile dalla velocità.
+function accompagna() {
+  const { giri, tonalita, velocita: sentita } = stato, visto = fissato >= 0 && giri[fissato] ? fissato : stato.attuale;
+  if (!giri[visto]) return;
+  if (audio || $("tasto").disabled) ferma();
+  sentito = { stato, fissato, traspo };
+  const pronti = giri.map((g) => inBattiti(g, sentita)), { bpm, accordi } = pronti[visto];
+  monta({ tonalita, traspo, bpm, stile: stileAdatto(bpm, accordi, tonalita), loop: null, giri: pronti.map((p) => p.accordi) }, visto);
+}
+function monta(b, quale = 0) {
+  const prima = sentito;
+  apri({ nome: "Accompagnamento", bozza: true, quando: 0, traspo: 0, ...b }, quale);
+  sentito = prima;
+  suona();
+}
+const perCrea = { doremi: () => doremi, fatto({ giro, ...b }) { sentito = null; monta({ ...b, giri: [giro] }); } };
 
 async function suona() {
   avviso("");
-  const s = new Suonatore(brano.giri, stato.attuale, { bpm: brano.bpm, traspo, stile: brano.stile, battito: banda.battito, volumi: banda.volumi, parti: partiMie(), strumenti: strumentiMiei(), loop: null });
+  const s = new Suonatore(brano.giri, stato.attuale, { bpm: brano.bpm, traspo, stile: brano.stile, battito: banda.battito, volumi: banda.volumi, parti: partiMie(), strumenti: strumentiMiei(), loop: null, alterna });
   suonatore = s;
   tasto();
   try { await rifaiLoop(); await s.avvia(); } catch (e) { if (suonatore === s) { fermaSuono(); avviso(`Il suono non parte: ${e.message}`); } return; }
@@ -200,7 +243,7 @@ function cambiaBanda(nuovo) {
 
 function cambiaBrano(nuovo) {
   brano = { ...brano, ...nuovo };
-  try { salvati.salva(brano); } catch (e) { avviso(e.message); }
+  memorizza();
   mostra();
 }
 
@@ -212,16 +255,19 @@ async function rifaiLoop() {
   const v = brano.loop && magazzino.find((x) => x.id === brano.loop);
   if (!v) { s.opzioni.loop = null; return; }
   try {
-    const l = await preparaLoop(v, brano.bpm);
+    // un loop con una tonalità si porta in quella del giro, trasporto compreso
+    const verso = Number.isInteger(v.tonalita) && brano.tonalita ? semitoniVerso(v.tonalita, brano.tonalita.relativa + traspo) : 0;
+    const l = await preparaLoop(v, brano.bpm, verso + (v.semitoni || 0));
     if (mio === giroLoop && s === suonatore) s.opzioni.loop = l;
   } catch (e) { if (mio === giroLoop) avviso(`Il loop non parte: ${e.message}`); }
 }
 
 const perMenu = {
-  puoiUsare: (v) => v.tipo === "strumento" || !!brano,
+  puoiUsare: () => true,
   inUso: (v) => (v.tipo === "loop" ? brano?.loop === v.id : banda.strumenti[v.parte] === v.id),
   usa(scelta, v) {
-    if (v.tipo === "loop") { cambiaBrano({ loop: scelta ? v.id : null }); rifaiLoop(); } else cambiaBanda({ strumenti: { ...banda.strumenti, [v.parte]: scelta ? v.id : undefined } });
+    // senza un giro aperto se ne costruisce uno alla velocità del loop
+    if (v.tipo === "loop" && !brano) { $("suoni").close(); apriCrea(perCrea, v); } else if (v.tipo === "loop") { cambiaBrano({ loop: scelta ? v.id : null }); rifaiLoop(); } else cambiaBanda({ strumenti: { ...banda.strumenti, [v.parte]: scelta ? v.id : undefined } });
   },
   cambiate(tutti) { magazzino = tutti; mostra(); },
   zitto: () => { fermaSuono(); if (audio) ferma(); },
@@ -244,7 +290,8 @@ function trasponi(semitoni) {
   if (suonatore) suonatore.opzioni.traspo = traspo;
   if (brano) {
     brano = { ...brano, traspo };
-    try { salvati.salva(brano); } catch (e) { avviso(e.message); }
+    memorizza();
+    if (suonatore) rifaiLoop();
   }
   mostra();
 }
@@ -252,13 +299,23 @@ function trasponi(semitoni) {
 // Conta tutti i giri del brano: la tonalità è una sola.
 function facile() { trasponi(trasportoFacile(stato.giri.flatMap((g) => g.accordi.map((s) => s.accordo)), strumento)); }
 
+// Il ritmo si può leggere al doppio o alla metà: si corregge velocità e battiti insieme,
+// così gli accordi durano uguale.
+const meta = () => brano.bpm > 100 && brano.giri.every((g) => g.every((s) => s.battiti % 2 === 0));
+function dimezza() {
+  const k = meta() ? 0.5 : 2, bpm = Math.round(brano.bpm * k);
+  if (limitaBpm(bpm) !== bpm) return;
+  const suonava = !!suonatore, b = { ...brano, bpm, giri: brano.giri.map((g) => g.map((s) => ({ ...s, battiti: s.battiti * k }))) }, prima = sentito, quale = stato.attuale;
+  fermaSuono(); apri(b, quale); sentito = prima; memorizza();
+  if (suonava) suona();
+}
 let attesaLoop = 0;
 function velocita(d) {
   const nuovo = limitaBpm(brano.bpm + d);
   if (nuovo === brano.bpm) return;
   brano = { ...brano, bpm: nuovo };
   if (suonatore) { suonatore.opzioni.bpm = nuovo; clearTimeout(attesaLoop); attesaLoop = setTimeout(rifaiLoop, 400); }
-  try { salvati.salva(brano); } catch (e) { avviso(e.message); }
+  memorizza();
   mostra();
 }
 
@@ -292,13 +349,18 @@ function chiediNome({ titolo, nome: iniziale, giri = [], esiste, fatto }) {
 
 function salva() {
   // si salva quello che si vedeva al tocco, anche se intanto la musica va avanti
-  const { giri, tonalita, attuale } = stato, visto = fissato >= 0 ? fissato : attuale;
+  if (brano) {
+    chiediNome({ titolo: "Salva il giro", nome: "", esiste: (n) => !!salvati.trova(n), fatto: (testo) => { const { bozza: _, ...puro } = brano;
+      brano = salvati.salva({ ...puro, traspo, nome: testo, quando: Date.now() }); sentito = null; mostra(); } });
+    return;
+  }
+  const { giri, tonalita, attuale, velocita: sentita } = stato, visto = fissato >= 0 ? fissato : attuale;
   chiediNome({
     titolo: "Salva il giro", nome: "", giri, esiste: (n) => !!salvati.trova(n),
     fatto: (testo, scelti) => {
-      const pronti = scelti.map((i) => inBattiti(giri[i]));
+      const pronti = scelti.map((i) => inBattiti(giri[i], sentita));
       const primo = Math.max(0, scelti.indexOf(visto));
-      const b = salvati.salva({ nome: testo, quando: Date.now(), tonalita, traspo, bpm: pronti[primo].bpm, giri: pronti.map((p) => p.accordi) });
+      const b = salvati.salva({ nome: testo, quando: Date.now(), tonalita, traspo, bpm: pronti[primo].bpm, stile: stileAdatto(pronti[primo].bpm, pronti[primo].accordi, tonalita), giri: pronti.map((p) => p.accordi) });
       apri(b, primo);
     },
   });
@@ -418,13 +480,16 @@ export function avvia() {
     v.value = banda.volumi[v.dataset.volume];
     v.oninput = () => cambiaBanda({ volumi: { ...banda.volumi, [v.dataset.volume]: Number(v.value) } });
   }
-  preparaMenu();
+  preparaMenu(); preparaCrea();
+  $("accompagna").onclick = accompagna;
+  $("apri-crea").onclick = () => apriCrea(perCrea);
   $("apri-suoni").onclick = () => apriMenu(perMenu);
   leggiMagazzino();
   $("giu").onclick = () => trasponi(traspo - 1);
   $("su").onclick = () => trasponi(traspo + 1);
   $("facile").onclick = facile;
   $("originale").onclick = () => trasponi(0);
+  $("bpm").onclick = dimezza;
   $("piano").onclick = () => velocita(-4);
   $("veloce").onclick = () => velocita(4);
   $("salva").onclick = salva;

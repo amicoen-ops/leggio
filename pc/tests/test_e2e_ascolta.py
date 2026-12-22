@@ -110,7 +110,7 @@ def test_ascolta_trova_accordi_e_giro(sito, tmp_path):
         # trasporto mentre ascolta: cambiano nomi e disegni, l'accordo acceso continua a seguire
         for _ in range(2):
             pg.click("#su")
-        assert pg.evaluate(nomi) == ["D", "A", "Bm", "G"] and pg.inner_text("#tonalita") == "Tonalità: D"
+        assert pg.evaluate(nomi) == ["D", "A", "Bm", "G"] and pg.inner_text("#tonalita") == "120 bpm · Tonalità: D"
         assert "da solo" in pg.inner_text("#nota-traspo")
         pg.wait_for_timeout(1500)
         assert pg.evaluate("document.querySelector('#ora .nome').textContent === document.querySelector('.casella.adesso .nome').textContent")

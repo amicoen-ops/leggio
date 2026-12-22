@@ -35,10 +35,11 @@
         </div>
         <p id="nota-traspo" role="status"></p>
       </div>
+      <button id="accompagna" class="primario" type="button" hidden>Accompagnami</button>
       <button id="salva" type="button" hidden>Salva il giro</button>
       <div id="comandi" class="comandi" hidden>
         <div class="velocita" role="group" aria-label="Velocità">
-          <button id="piano" type="button" aria-label="Più lento">−</button><span id="bpm"></span><button id="veloce" type="button" aria-label="Più veloce">+</button>
+          <button id="piano" type="button" aria-label="Più lento">−</button><button id="bpm" type="button"></button><button id="veloce" type="button" aria-label="Più veloce">+</button>
         </div>
         <label class="campo">Stile <select id="stile"></select></label>
       </div>
@@ -62,6 +63,7 @@
         <button id="rinomina" type="button">Cambia nome</button>
         <button id="elimina" type="button">Elimina</button>
       </div>
+      <button id="apri-crea" type="button">Crea un giro</button>
       <button id="apri-suoni" type="button">Suoni e loop</button>
       <div id="salvati" hidden>
         <h2>I miei giri</h2>
@@ -89,6 +91,23 @@
   <dialog id="conferma" aria-labelledby="domanda">
     <p id="domanda"></p>
     <div class="comandi"><button id="tieni" type="button">No</button><button id="elimina-si" class="pericolo" type="button">Elimina</button></div>
+  </dialog>
+  <dialog id="crea" aria-labelledby="titolo-crea">
+    <h2 id="titolo-crea">Crea un giro</h2>
+    <p id="crea-loop"></p>
+    <div class="comandi"><label class="campo">Tonalità <select id="crea-tonica"></select></label>
+      <button id="crea-maggiore" type="button">Maggiore</button><button id="crea-minore" type="button">Minore</button></div>
+    <div class="comandi"><div class="velocita" role="group" aria-label="Velocità"><button id="crea-piano" type="button" aria-label="Più lento">−</button><span id="crea-bpm"></span><button id="crea-veloce" type="button" aria-label="Più veloce">+</button></div>
+      <button id="crea-batti" type="button">Batti il tempo</button></div>
+    <h3>Giri pronti</h3>
+    <div id="crea-proposte" class="pezzi"></div>
+    <h3>Il tuo giro <span class="piccolo">(tocca un accordo per toglierlo)</span></h3>
+    <div id="crea-giro" class="pezzi"></div>
+    <h3>Aggiungi un accordo</h3>
+    <div id="crea-accordi" class="pezzi"></div>
+    <div class="riga"><span>Battiti per accordo</span><div id="crea-quanto" class="pezzi"></div><button id="crea-svuota" type="button">Svuota</button></div>
+    <label class="campo">Stile <select id="crea-stile"></select></label>
+    <div class="comandi"><button id="crea-annulla" type="button">Annulla</button><button id="crea-suona" class="primario" type="button">Suona</button></div>
   </dialog>
   <dialog id="suoni" aria-labelledby="titolo-suoni">
     <div class="riga"><h2 id="titolo-suoni">Suoni e loop</h2><button id="chiudi-suoni" type="button">Chiudi</button></div>

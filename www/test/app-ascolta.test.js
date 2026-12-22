@@ -224,3 +224,21 @@ test("salvati: il trasporto si ricorda, uno fuori misura no", () => {
   assert.equal(s.trova("x").traspo, -3);
   assert.throws(() => s.salva({ ...esempio("y"), traspo: 40 }));
 });
+
+import { pallini } from "../../app/ascolta/salvati.js";
+
+test("pallini: La 4, Fa♯m 2, Re 1, Mi 1 anche con durate imprecise", () => {
+  assert.deepEqual(pallini(sentito([9, 8.6], [18, 4.0], [2, 1.9], [4, 1.75])), [4, 2, 1, 1]);
+  assert.deepEqual(pallini(sentito([C, 2], [G, 2])), [1, 1]);
+});
+
+test("giri: il pezzo riconosciuto all'inizio sparisce quando arriva il giro intero, una strofa vera no", () => {
+  const giri = new Giri(), due = (...a) => { const g = sentito(...a.map((x) => [x, 2])); giri.aggiungi(g); giri.aggiungi(g); };
+  due(9, 2); due(9, 2, 4); due(9, 18, 2, 4);
+  assert.deepEqual(giri.lista.map(accordi), [[9, 18, 2, 4]]);
+  assert.equal(giri.attuale, 0);
+  const altri = new Giri(), strofa = sentito([9, 2], [2, 2]);
+  for (let i = 0; i < 8; i++) altri.aggiungi(strofa);
+  for (let i = 0; i < 2; i++) altri.aggiungi(sentito([9, 2], [18, 2], [2, 2], [4, 2]));
+  assert.equal(altri.lista.length, 2);
+});

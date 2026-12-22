@@ -2,7 +2,7 @@
 import { NESSUNO, nomeAccordo, TRASPO_MAX, trasporta, trasportaTonalita, trasportoFacile } from "./armonia.js";
 import { disegno, STRUMENTI } from "./disegni.js";
 import { posizioneNelGiro } from "./giro.js";
-import { inBattiti, limitaBpm, NOME_MAX, Salvati } from "./salvati.js";
+import { inBattiti, limitaBpm, NOME_MAX, pallini, Salvati } from "./salvati.js";
 import { Suonatore } from "./suonatore.js";
 
 const leggi = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -59,14 +59,14 @@ function mostra() {
   seCambia("giro", `${JSON.stringify(giro && giro.accordi)}|${comune}`, (n) => {
     n.replaceChildren();
     if (!giro) return;
-    const breve = Math.min(...giro.accordi.map((s) => s.durata));
+    const durate = brano ? giro.accordi.map((s) => s.battiti) : pallini(giro);
     n.style.setProperty("--colonne", String(giro.accordi.length <= 4 ? giro.accordi.length : Math.ceil(giro.accordi.length / 2)));
-    for (const s of giro.accordi) {
+    for (const [i, s] of giro.accordi.entries()) {
       const c = el("div", "casella");
       c.append(el("div", "nome", nome(s.accordo)), figura(s.accordo));
-      const quanto = Math.min(8, s.battiti || Math.round(s.durata / breve)), d = el("div", "durata");
-      d.setAttribute("aria-label", `dura ${s.battiti || quanto}`);
-      for (let i = 0; i < quanto; i++) d.append(el("i"));
+      const quanto = Math.min(8, durate[i]), d = el("div", "durata");
+      d.setAttribute("aria-label", `dura ${durate[i]}`);
+      for (let k = 0; k < quanto; k++) d.append(el("i"));
       c.append(d); n.append(c);
     }
   });
@@ -247,10 +247,10 @@ function carica() {
       if (data.tipo === "pronto") ok();
       else if (data.tipo === "errore") { no(new Error(data.testo)); avviso(`Errore nel riconoscimento: ${data.testo}`); }
       else if (data.tipo === "accordi" && audio) {
-        // la lista dei giri può perdere il primo: quello fissato resta quello scelto
+        // la lista dei giri può accorciarsi: quello fissato resta quello scelto
         const scelto = fissato >= 0 ? stato.giri[fissato] : null;
         stato = data;
-        if (scelto && stato.giri.length === 6) {
+        if (scelto) {
           const f = JSON.stringify(scelto.accordi.map((s) => s.accordo));
           fissato = stato.giri.findIndex((g) => JSON.stringify(g.accordi.map((s) => s.accordo)) === f);
         }

@@ -37,6 +37,10 @@ Se si passa a un'altra app il microfono si spegne da solo. Strumento e Do-Re-Mi 
 
 **♭ −** e **+ ♯** spostano tutto di un semitono (al massimo 6), mentre si ascolta o su un giro salvato, che ricorda il trasporto. **Facile** sceglie la tonalità più comoda per lo strumento scelto; **Originale** torna a quella del brano. Spostando verso il basso, con l'ukulele, il capotasto al tasto indicato fa andare d'accordo con il brano originale.
 
+### «Gli accordi non sono quelli del foglio»
+
+Di solito è lo stesso giro in un'altra tonalità: i siti di accordi trasportano spesso i brani per renderli più facili. L'app mostra gli accordi della registrazione. Per esempio A F♯m D E è G Em C D due semitoni più su: con il trasporto a −2 i due combaciano.
+
 ## Limiti
 
 - I giri salvati stanno solo nell'app: **disinstallandola si perdono**. Per aggiornare senza disinstallare serve la chiave di firma fissa (vedi [app-android.md](app-android.md), «Aggiornamenti e firma»).

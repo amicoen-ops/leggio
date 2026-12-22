@@ -247,6 +247,14 @@ export function posizioneNelGiro(giro, t, ora) {
   return accordi.findIndex((s) => s.accordo === ora);
 }
 
+// `corto` è un pezzo di `lungo`? Stessi accordi nello stesso ordine, ma ne manca qualcuno.
+function pezzoDi(corto, lungo) {
+  const x = corto.accordi.map((s) => s.accordo), y = lungo.accordi.map((s) => s.accordo);
+  if (x.length >= y.length) return false;
+  return y.some((_, k) => { let i = 0; for (let j = 0; j < y.length; j++) if (y[(j + k) % y.length] === x[i]) i++; return i >= x.length; });
+}
+const POCHE = 6; // ricerche (2 s l'una): un giro sentito meno di così era un primo tentativo
+
 // I giri del brano, nell'ordine in cui si sono sentiti (strofa, ritornello…).
 export class Giri {
   constructor() { this.lista = []; this.attuale = -1; this.nuovo = null; }
@@ -255,18 +263,20 @@ export class Giri {
   aggiungi(giro) {
     if (!giro) { this.nuovo = null; return; }
     const i = this.lista.findIndex((g) => stessoGiro(g, giro));
-    if (i >= 0) { this.lista[i] = giro; this.attuale = i; this.nuovo = null; return; }
+    if (i >= 0) { this.lista[i] = { ...giro, volte: this.lista[i].volte + 1 }; this.attuale = i; this.nuovo = null; return; }
     for (let j = 0; j < this.lista.length; j++) {
       const k = giroSimile(giro, this.lista[j]), noto = this.lista[j];
       if (k < 0) continue;
       // si tengono i nomi già mostrati, con i tempi appena sentiti
       const n = giro.accordi.length;
-      this.lista[j] = { ...giro, accordi: giro.accordi.map((s, x) => ({ ...s, accordo: noto.accordi[(x + k) % n].accordo })) };
+      this.lista[j] = { ...giro, volte: noto.volte + 1, accordi: giro.accordi.map((s, x) => ({ ...s, accordo: noto.accordi[(x + k) % n].accordo })) };
       this.attuale = j; this.nuovo = null;
       return;
     }
     if (this.nuovo && stessoGiro(this.nuovo, giro)) {
-      this.lista.push(giro);
+      // all'inizio si riconosce solo un pezzo del giro: quando arriva intero lo sostituisce
+      this.lista = this.lista.filter((g) => g.volte >= POCHE || !pezzoDi(g, giro));
+      this.lista.push({ ...giro, volte: 2 });
       if (this.lista.length > 6) this.lista.shift();
       this.attuale = this.lista.length - 1;
       this.nuovo = null;

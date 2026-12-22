@@ -59,6 +59,7 @@
         <label>Chitarra <input type="range" data-volume="chitarra" min="0" max="1" step="0.05"></label>
         <label>Loop <input type="range" data-volume="loop" min="0" max="1" step="0.05"></label>
       </details>
+      <button id="esporta" type="button" hidden>Crea un file audio</button>
       <div id="gestione" class="comandi" hidden>
         <button id="rinomina" type="button">Cambia nome</button>
         <button id="elimina" type="button">Elimina</button>
@@ -91,6 +92,17 @@
   <dialog id="conferma" aria-labelledby="domanda">
     <p id="domanda"></p>
     <div class="comandi"><button id="tieni" type="button">No</button><button id="elimina-si" class="pericolo" type="button">Elimina</button></div>
+  </dialog>
+  <dialog id="file-audio" aria-labelledby="titolo-file">
+    <h2 id="titolo-file">Crea un file audio</h2>
+    <label for="nome-file">Nome</label>
+    <input id="nome-file" class="scritto" autocomplete="off" maxlength="60">
+    <div id="file-tipo" class="comandi"><button data-esatto="0" type="button">Brano con finale</button><button data-esatto="1" type="button">Loop esatto</button></div>
+    <div class="riga"><span>Ripetizioni</span><div id="file-volte" class="pezzi"></div></div>
+    <div id="file-formato" class="comandi"><button data-tipo="audio/mpeg" type="button">MP3, leggero</button><button data-tipo="audio/wav" type="button">WAV, pieno</button></div>
+    <p id="file-dice" class="piccolo"></p>
+    <p id="file-stato" role="status"></p>
+    <div class="comandi"><button id="file-chiudi" type="button">Chiudi</button><button id="file-condividi" type="button" hidden>Condividi</button><button id="file-crea" class="primario" type="button">Crea</button></div>
   </dialog>
   <dialog id="crea" aria-labelledby="titolo-crea">
     <h2 id="titolo-crea">Crea un giro</h2>

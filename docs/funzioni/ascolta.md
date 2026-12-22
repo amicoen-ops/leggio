@@ -35,6 +35,12 @@ Con più giri, **Alterna** passa da solo dall'uno all'altro ogni 32 battiti circ
 
 Dalla schermata iniziale, senza ascoltare niente: tonalità, velocità (anche con **Batti il tempo**), un giro pronto o accordi scelti fra quelli della tonalità, stile automatico o a scelta. **Suona** costruisce l'accompagnamento. Toccando **Usa** su un loop senza un giro aperto si parte dalla velocità del loop.
 
+### Creare un file audio
+
+Con un giro aperto, **Crea un file audio** scrive l'accompagnamento come suona in quel momento (stile, strumenti accesi, volumi, loop, trasporto, velocità): nome, ripetizioni, **Brano con finale** o **Loop esatto** (battiti interi, le code rientrano all'inizio), MP3 a 192 kbit/s o WAV. Nell'app Android finisce in **Musica/Leggio** e si può **Condividere**; su Android 8 e 9 resta nella cartella dell'app. Durata massima 4 minuti (2 per il loop esatto).
+
+Dentro c'è solo l'accompagnamento, non quello che si suona sopra.
+
 ### Salvare un giro e suonarlo
 
 1. Con il giro sullo schermo toccare **Salva il giro** e scrivere un nome. Se i giri sono più d'uno (strofa, ritornello) si sceglie quali tenere.
@@ -92,6 +98,7 @@ Di solito è lo stesso giro in un'altra tonalità: i siti di accordi trasportano
   - `armonia.js` nomi, tonalità, posizioni sugli strumenti; `disegni.js` SVG;
   - `salvati.js` giri in `localStorage` (`leggio.ascolta.salvati`), da secondi a battiti; si salvano gli accordi sentiti, il trasporto è a parte;
   - `ritmo.js` velocità dai colpi (quattro bande, autocorrelazione degli ultimi 30 s); `crea.js` giri pronti, scelta dello stile e finestra «Crea un giro»;
+  - `file-audio.js`, `mp3-lavoratore.js` WAV, MP3 (lamejs) e salvataggio; sul telefono `SalvataggioPlugin.java`, che accetta solo le pagine dentro l'app;
   - `suonatore.js` suona band, battito e loop (WebAudio), a tempo sull'orologio dell'audio;
   - `banda.js` stili e note della band, battito per battito (senza audio);
   - `suoni/` campioni della band (CC0), fatti da `scripts/prepara-suoni.py`;

@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(SalvataggioPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // sul leggio lo schermo non si deve spegnere mentre l'app è aperta

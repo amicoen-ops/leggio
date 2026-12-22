@@ -8,7 +8,8 @@ import { tutte } from "./magazzino.js";
 import { apriMenu, preparaMenu, silenzio } from "./menu-suoni.js";
 import { inBattiti, limitaBpm, NOME_MAX, pallini, Salvati } from "./salvati.js";
 import { semitoniVerso } from "./tempo.js";
-import { preparaLoop, Suonatore } from "./suonatore.js";
+import { codifica, salvaFile } from "./file-audio.js";
+import { preparaLoop, suFile, Suonatore, unaVolta } from "./suonatore.js";
 
 const leggi = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const ricorda = (k, v) => { try { localStorage.setItem(k, v); } catch { /* niente memoria */ } };
@@ -126,7 +127,7 @@ function mostra() {
       : "Tonalità diversa dal brano originale: per suonare da solo.";
   $("accompagna").hidden = !!brano || !giro;
   $("salva").hidden = brano ? !brano.bozza : !giro;
-  for (const id of ["comandi", "band", "riga-loop", "volumi", "gestione"]) $(id).hidden = !brano;
+  for (const id of ["comandi", "band", "riga-loop", "volumi", "esporta", "gestione"]) $(id).hidden = !brano;
   if (brano?.bozza) $("gestione").hidden = true;
   $("apri-suoni").hidden = !brano && !!(giro || audio);
   $("apri-crea").hidden = !!(brano || giro || audio);
@@ -255,11 +256,64 @@ async function rifaiLoop() {
   const v = brano.loop && magazzino.find((x) => x.id === brano.loop);
   if (!v) { s.opzioni.loop = null; return; }
   try {
-    // un loop con una tonalità si porta in quella del giro, trasporto compreso
-    const verso = Number.isInteger(v.tonalita) && brano.tonalita ? semitoniVerso(v.tonalita, brano.tonalita.relativa + traspo) : 0;
-    const l = await preparaLoop(v, brano.bpm, verso + (v.semitoni || 0));
+    const l = await loopDelBrano(v);
     if (mio === giroLoop && s === suonatore) s.opzioni.loop = l;
   } catch (e) { if (mio === giroLoop) avviso(`Il loop non parte: ${e.message}`); }
+}
+
+// Un loop con una tonalità si porta in quella del giro, trasporto compreso.
+function loopDelBrano(v) {
+  const verso = Number.isInteger(v.tonalita) && brano.tonalita ? semitoniVerso(v.tonalita, brano.tonalita.relativa + traspo) : 0;
+  return preparaLoop(v, brano.bpm, verso + (v.semitoni || 0));
+}
+
+// --- accompagnamento su file: suona come adesso (stile, parti accese, volumi, loop, trasporto)
+
+const lungo = () => (perFile.esatto ? 120 : 240); // secondi: di più riempie la memoria del telefono
+let perFile = { esatto: false, volte: 4, tipo: "audio/mpeg" }, inCorso = false, condividi = null;
+const durata = (volte) => unaVolta(brano.giri, stato.attuale, alterna) * volte * 60 / brano.bpm;
+
+function apriFile() {
+  fermaSuono();
+  $("nome-file").value = brano.bozza ? "Accompagnamento" : brano.nome;
+  $("file-stato").textContent = ""; $("file-stato").classList.remove("errore"); condividi = null;
+  mostraFile();
+  $("file-audio").showModal();
+}
+function mostraFile() {
+  while (perFile.volte > 1 && durata(perFile.volte) > lungo()) perFile.volte /= 2;
+  for (const b of $("file-tipo").children) b.setAttribute("aria-pressed", String((b.dataset.esatto === "1") === perFile.esatto));
+  for (const b of $("file-formato").children) b.setAttribute("aria-pressed", String(b.dataset.tipo === perFile.tipo));
+  for (const b of $("file-volte").children) { const n = Number(b.textContent); b.setAttribute("aria-pressed", String(n === perFile.volte)); b.disabled = n > 1 && durata(n) > lungo(); }
+  const s = Math.round(durata(perFile.volte)), parti = Object.entries(partiMie()).filter(([, x]) => x).map(([n]) => n);
+  if (brano.loop && magazzino.some((v) => v.id === brano.loop)) parti.push("loop");
+  $("file-dice").textContent = `Dura ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}. Dentro: ${parti.join(", ") || "niente, accendi almeno uno strumento"}. ${perFile.esatto ? perFile.tipo === "audio/wav" ? "Si ripete senza stacchi." : "In MP3 può restare un piccolo stacco fra una ripetizione e l'altra: per un loop è meglio WAV." : "Chiude con un accordo finale."}`;
+  $("file-crea").disabled = inCorso || !parti.length; $("file-crea").textContent = inCorso ? "Un momento…" : "Crea";
+  $("file-condividi").hidden = !condividi || inCorso; $("file-chiudi").disabled = inCorso;
+}
+async function creaFile() {
+  const b = brano, { esatto, volte, tipo } = perFile, nomeFile = $("nome-file").value.trim() || "Accompagnamento", dico = (t, errore = false) => { $("file-stato").textContent = t; $("file-stato").classList.toggle("errore", errore); };
+  const quale = stato.attuale, come = { bpm: b.bpm, traspo, stile: b.stile, battito: banda.battito, volumi: { ...banda.volumi }, parti: { ...partiMie() }, strumenti: strumentiMiei(), alterna };
+  inCorso = true; condividi = null; mostraFile(); dico("Suono l'accompagnamento…");
+  try {
+    const v = b.loop && magazzino.find((x) => x.id === b.loop), loop = v ? await loopDelBrano(v) : null;
+    const audioFatto = await suFile(b.giri, quale, { ...come, loop }, volte, esatto);
+    const dati = await codifica(audioFatto, tipo, (q) => dico(`Preparo il file… ${Math.round(q * 100)}%`));
+    const fatto = await salvaFile(nomeFile, tipo, dati);
+    condividi = fatto.condividi;
+    dico(`Salvato (${(dati.byteLength / 1e6).toFixed(1).replace(".", ",")} MB): ${fatto.dove}`);
+  } catch (e) { dico(`Non riuscito: ${e.message}`, true); }
+  inCorso = false; if (brano) mostraFile();
+}
+function preparaFile() {
+  $("esporta").onclick = apriFile;
+  $("file-volte").replaceChildren(...[1, 2, 4, 8, 16].map((n) => { const b = el("button", "", String(n)); b.type = "button"; b.onclick = () => { perFile.volte = n; mostraFile(); }; return b; }));
+  for (const b of $("file-tipo").children) b.onclick = () => { perFile.esatto = b.dataset.esatto === "1"; perFile.tipo = perFile.esatto ? "audio/wav" : "audio/mpeg"; mostraFile(); };
+  for (const b of $("file-formato").children) b.onclick = () => { perFile.tipo = b.dataset.tipo; mostraFile(); };
+  $("file-crea").onclick = creaFile;
+  $("file-audio").addEventListener("cancel", (e) => { if (inCorso) e.preventDefault(); });
+  $("file-chiudi").onclick = () => $("file-audio").close();
+  $("file-condividi").onclick = () => condividi?.().catch((e) => { $("file-stato").textContent = e.message; });
 }
 
 const perMenu = {
@@ -480,7 +534,7 @@ export function avvia() {
     v.value = banda.volumi[v.dataset.volume];
     v.oninput = () => cambiaBanda({ volumi: { ...banda.volumi, [v.dataset.volume]: Number(v.value) } });
   }
-  preparaMenu(); preparaCrea();
+  preparaMenu(); preparaCrea(); preparaFile();
   $("accompagna").onclick = accompagna;
   $("apri-crea").onclick = () => apriCrea(perCrea);
   $("apri-suoni").onclick = () => apriMenu(perMenu);

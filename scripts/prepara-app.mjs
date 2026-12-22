@@ -13,3 +13,9 @@ copyFileSync(new URL("dist/ort-wasm-simd-threaded.wasm", da), new URL("ort.wasm"
 const st = new URL("../app/vendor/soundtouch/", import.meta.url);
 mkdirSync(st, { recursive: true });
 for (const f of ["soundtouch.js", "LICENSE"]) copyFileSync(new URL(`../www/vendor/soundtouch/${f}`, import.meta.url), new URL(f, st));
+
+// lamejs (LGPL): accompagnamento in MP3.
+const mp3 = new URL("../app/vendor/lamejs/", import.meta.url), lame = new URL("../node_modules/@breezystack/lamejs/", import.meta.url);
+mkdirSync(mp3, { recursive: true });
+copyFileSync(new URL("dist/lamejs.js", lame), new URL("lamejs.js", mp3));
+copyFileSync(new URL("LICENSE", lame), new URL("LICENSE", mp3));

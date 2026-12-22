@@ -1,7 +1,7 @@
 // Suona un giro salvato con la band (batteria, basso, chitarra), il battito e un loop, a
 // tempo sull'orologio dell'audio. La pagina chiede solo `posizione()`.
 import { trasporta } from "./armonia.js";
-import { eventi, STILI } from "./banda.js";
+import { eventi, notaBasso, plettrata, STILI } from "./banda.js";
 
 const ANTICIPO = 0.25;   // secondi di suono preparati in anticipo
 export const CONTEGGIO = 4;
@@ -71,7 +71,7 @@ export class Suonatore {
     this.opzioni = { ...opzioni };
     this.percorso = new Percorso(giri, quale);
     this.percorso.alterna = !!opzioni.alterna;
-    this.ctx = new AudioContext();
+    this.ctx = opzioni.ctx || new AudioContext(); // ctx: per scrivere su file, OfflineAudioContext
     this.uscita = new DynamicsCompressorNode(this.ctx, { threshold: -10, ratio: 6, attack: 0.004, release: 0.15 });
     this.uscita.connect(this.ctx.destination);
     this.parti = {};
@@ -82,15 +82,20 @@ export class Suonatore {
 
   mescola() {
     const { parti, volumi } = this.opzioni;
-    for (const [n, g] of Object.entries(this.parti)) g.gain.setTargetAtTime(n === "loop" || parti[n] ? volumi[n] ** 1.6 : 0, this.ctx.currentTime, 0.02);
+    for (const [n, g] of Object.entries(this.parti)) {
+      const v = n === "loop" || parti[n] ? volumi[n] ** 1.6 : 0;
+      if (this.opzioni.ctx) g.gain.value = v; else g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    }
+  }
+
+  async caricaSuoni() {
+    this.suoni = await carica(this.ctx);
+    this.note = { basso: note(this.suoni, "basso"), chitarra: note(this.suoni, "chitarra") };
+    for (const p of ["basso", "chitarra"]) await this.cambiaStrumento(p, this.opzioni.strumenti?.[p]);
   }
 
   async avvia() {
-    const [suoni] = await Promise.all([carica(this.ctx), this.ctx.resume()]);
-    if (this.fermato) return;
-    this.suoni = suoni;
-    this.note = { basso: note(suoni, "basso"), chitarra: note(suoni, "chitarra") };
-    for (const p of ["basso", "chitarra"]) await this.cambiaStrumento(p, this.opzioni.strumenti?.[p]);
+    await Promise.all([this.caricaSuoni(), this.ctx.resume()]);
     if (this.fermato) return;
     this.tempo = this.ctx.currentTime + 0.1;
     this.timer = setInterval(() => this.prepara(), 60);
@@ -104,18 +109,21 @@ export class Suonatore {
   prepara() {
     // dopo un blocco del telefono si riparte da adesso, senza recuperare tutto insieme
     if (this.tempo < this.ctx.currentTime) { this.tempo = this.ctx.currentTime + 0.05; this.fermaLoop(this.tempo); }
-    while (this.tempo < this.ctx.currentTime + ANTICIPO) {
-      const p = this.percorso.avanza(), uno = 60 / this.opzioni.bpm;
-      this.fila.push({ quando: this.tempo, p });
-      if (p.indice < 0 || this.opzioni.battito) this.colpo(this.tempo, p.indice < 0 ? p.battito === 0 : p.nel % (STILI[this.opzioni.stile]?.misura || 4) === 0);
-      if (p.indice >= 0) {
-        const t = this.opzioni.traspo || 0;
-        for (const e of eventi(this.opzioni.stile, { ...p, accordo: trasporta(p.accordo, t), dopo: trasporta(p.dopo, t) })) this.evento(e, uno);
-        this.loop();
-        this.contati++;
-      }
-      this.tempo += uno;
+    while (this.tempo < this.ctx.currentTime + ANTICIPO) this.battito();
+  }
+
+  // Prepara un battito a `tempo` e va avanti.
+  battito() {
+    const p = this.percorso.avanza(), uno = 60 / this.opzioni.bpm;
+    this.fila.push({ quando: this.tempo, p });
+    if (p.indice < 0 || this.opzioni.battito) this.colpo(this.tempo, p.indice < 0 ? p.battito === 0 : p.nel % (STILI[this.opzioni.stile]?.misura || 4) === 0);
+    if (p.indice >= 0) {
+      const t = this.opzioni.traspo || 0;
+      for (const e of eventi(this.opzioni.stile, { ...p, accordo: trasporta(p.accordo, t), dopo: trasporta(p.dopo, t) })) this.evento(e, uno);
+      this.loop();
+      this.contati++;
     }
+    this.tempo += uno;
   }
 
   // Dove si è nel suono che esce adesso dall'altoparlante.
@@ -193,6 +201,44 @@ export class Suonatore {
   }
 
   ferma() { this.fermato = true; clearInterval(this.timer); this.ctx.close(); }
+}
+
+// --- su file
+
+// Battiti di una «volta»: il giro, oppure tutti i giri se si alternano (~32 battiti l'uno).
+export function unaVolta(giri, quale, alterna) {
+  const lungo = (g) => g.reduce((t, x) => t + x.battiti, 0);
+  return alterna && giri.length > 1 ? giri.reduce((t, g) => t + lungo(g) * Math.max(1, Math.round(32 / lungo(g))), 0) : lungo(giri[quale]);
+}
+
+// L'accompagnamento come AudioBuffer stereo. `opzioni` come per Suonatore.
+// esatto: dura battiti interi e si ripete senza stacchi (le code finali rientrano
+// all'inizio); se no comincia pulito e chiude con un accordo finale.
+export async function suFile(giri, quale, opzioni, volte, esatto) {
+  const SR = 44100, uno = 60 / opzioni.bpm, battiti = unaVolta(giri, quale, opzioni.alterna) * volte, PRIMA = 0.05, passi = esatto ? 2 : 1;
+  const frame = Math.round(battiti * uno * SR), ctx = new OfflineAudioContext(2, Math.ceil(PRIMA * SR) + frame * passi + (esatto ? SR >> 2 : 4 * SR), SR);
+  const s = new Suonatore(giri, quale, { ...opzioni, ctx });
+  await s.caricaSuoni();
+  s.percorso.conta = 0; s.tempo = PRIMA;
+  for (let q = 0; q < passi; q++) {
+    Object.assign(s.percorso, { passata: 0, quale, prossimo: null }); s.contati = 0; s.fermaLoop(s.tempo); // il secondo passaggio ricomincia come il primo
+    s.tempo = PRIMA + q * frame / SR;
+    for (let b = 0; b < battiti; b++) s.battito();
+  }
+  if (!esatto) {
+    s.fermaLoop(s.tempo);
+    const a = trasporta(giri[quale][0].accordo, opzioni.traspo || 0);
+    for (const e of [{ parte: "batteria", suono: "crash", forza: 1 }, { parte: "batteria", suono: "cassa", forza: 1 }, { parte: "basso", midi: notaBasso(a), durata: 2.4 / uno, forza: 1 },
+      { parte: "chitarra", note: plettrata(a), durata: 2.4 / uno, forza: 1 }]) s.evento({ quando: 0, ...e }, uno);
+  }
+  const tutto = await ctx.startRendering(), da = Math.round(PRIMA * SR) + (esatto ? frame : 0) - (esatto ? 0 : Math.round(0.03 * SR)), quanti = esatto ? frame : tutto.length - da;
+  const out = new AudioBuffer({ length: quanti, numberOfChannels: 2, sampleRate: SR });
+  for (let c = 0; c < 2; c++) out.copyToChannel(tutto.getChannelData(c).subarray(da, da + quanti), c);
+  // volume pieno, senza distorcere
+  let picco = 0;
+  for (let c = 0; c < 2; c++) for (const v of out.getChannelData(c)) if (Math.abs(v) > picco) picco = Math.abs(v);
+  if (picco > 0) for (let c = 0; c < 2; c++) { const x = out.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] *= 0.95 / picco; }
+  return out;
 }
 
 // --- loop a tempo

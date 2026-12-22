@@ -34,3 +34,4 @@ client_secret*.json
 app/vendor/onnxruntime/
 # anche SoundTouch, da www/vendor
 app/vendor/soundtouch/
+app/vendor/lamejs/

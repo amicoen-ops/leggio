@@ -360,3 +360,23 @@ test("alterna: dopo la rullata si passa al giro seguente e poi si torna", () => 
   const giri = Array.from({ length: 96 }, () => p.avanza().giro);
   assert.deepEqual([0, 31, 32, 63, 64, 95].map((i) => giri[i]), [0, 0, 1, 1, 0, 0]);
 });
+
+import { wav } from "../../app/ascolta/file-audio.js";
+import { unaVolta } from "../../app/ascolta/suonatore.js";
+
+test("file audio: intestazione WAV, campioni alternati e tagliati al massimo", () => {
+  const v = new DataView(wav([Float32Array.of(0, 0.5, 2), Float32Array.of(-1, 0, -3)], 44100));
+  assert.equal(v.byteLength, 44 + 12);
+  assert.deepEqual([v.getUint32(4, true), v.getUint16(22, true), v.getUint32(24, true), v.getUint32(28, true), v.getUint32(40, true)], [48, 2, 44100, 176400, 12]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => v.getInt16(44 + 2 * i, true)), [0, -32767, 16384, 0, 32767, -32767]);
+});
+
+test("file audio: una volta è il giro, o tutti i giri se si alternano", () => {
+  const g = (...b) => b.map((battiti) => ({ accordo: C, battiti }));
+  assert.equal(unaVolta([g(4, 4), g(8, 8)], 1, false), 16);
+  assert.equal(unaVolta([g(4, 4), g(8, 8, 8)], 0, true), 32 + 24);
+  // e il percorso, dopo quei battiti, è tornato al primo giro
+  const p = new Percorso([g(4, 4), g(8, 8, 8)]); p.alterna = true; p.conta = 0;
+  for (let i = 0; i < 56; i++) p.avanza();
+  assert.deepEqual([p.quale, p.nel], [0, 0]);
+});

@@ -109,5 +109,45 @@ def test_accompagnami_e_crea(sito, tmp_path):  # noqa: F811
         pg.click("#crea-suona")
         pg.wait_for_selector(".casella.adesso", timeout=9000)
         assert pg.input_value("#loop") == "lg-hiphop"
+
+        # su file: brano MP3 con finale, e loop WAV di battiti interi che si ripete senza stacchi
+        def crea(nome):
+            with pg.expect_download(timeout=40000) as d:
+                pg.click("#file-crea")
+            d.value.save_as(tmp_path / nome)
+            pg.wait_for_function("document.querySelector('#file-stato').textContent.startsWith('Salvato')")
+            return d.value.suggested_filename, *sf.read(tmp_path / nome)
+
+        battiti, bpm = 12, 86  # Gm E♭ F, rimasto dalla volta prima
+        pg.click("#esporta")
+        pg.fill("#nome-file", "Mio: giro/1")
+        assert pg.evaluate("document.querySelector('#file-audio').scrollWidth <= document.querySelector('#file-audio').clientWidth")
+        pg.click("#file-volte button:text-is('2')")
+        nome, x, sr = crea("a.mp3")
+        assert nome == "Mio giro 1.mp3" and sr == 44100 and x.shape[1] == 2
+        assert abs(len(x) / sr - (2 * battiti * 60 / bpm + 4)) < 0.3
+        assert 0.8 < np.abs(x).max() <= 1.05 and np.sqrt((x ** 2).mean()) > 0.03
+        assert np.abs(x[-sr // 10:]).max() < 0.05  # si spegne da solo
+        pg.screenshot(path=foto / "file.png")
+        pg.click("#file-tipo button[data-esatto='1']")
+        nome, w, sr = crea("b.wav")
+        assert nome.endswith(".wav") and len(w) == round(2 * battiti * 60 / bpm * sr)
+        # il punto di ripetizione non scatta più di quanto la musica faccia già da sola
+        salti = np.abs(np.diff(w, axis=0)).max(axis=1)
+        assert np.abs(w[0] - w[-1]).max() <= salti.max()
+        # le code della fine sono già all'inizio: niente silenzio nei primi 20 ms
+        assert np.sqrt((w[:sr // 50] ** 2).mean()) > 0.003
+        pg.click("#file-chiudi")
+
+        # nell'app Android: a pezzi verso il telefono, poi si condivide
+        pg.evaluate("""() => { window.chiamate = []; window.Capacitor = { isNativePlatform: () => true, nativePromise: async (p, m, o) => {
+            chiamate.push([p, m, o.dati ? atob(o.dati).length : o.nome]); return m === 'finisci' ? { dove: 'Musica/Leggio/x.wav' } : {}; } }; }""")
+        pg.click("#esporta")
+        pg.click("#file-crea")
+        pg.wait_for_function("document.querySelector('#file-stato').textContent.includes('Musica/Leggio/x.wav')", timeout=40000)
+        pg.click("#file-condividi")
+        c = pg.evaluate("chiamate")
+        assert [m for _, m, _ in c if m != "scrivi"] == ["inizia", "finisci", "condividi"]
+        assert sum(q for _, m, q in c if m == "scrivi") == 44 + len(w) * 4
         assert errori == []
         b.close()

@@ -66,7 +66,7 @@ dialog { width: min(420px, calc(100vw - 32px)); max-height: 90dvh; overflow: aut
 dialog::backdrop { background: #000b; }
 dialog form { display: flex; flex-direction: column; gap: 10px; }
 dialog p + .comandi { margin-top: 14px; }
-#nome-giro { font: 600 22px "Rajdhani", system-ui, sans-serif; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--bordo); background: var(--sfondo); color: var(--testo); width: 100%; }
+#nome-giro, .scritto { font: 600 22px "Rajdhani", system-ui, sans-serif; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--bordo); background: var(--sfondo); color: var(--testo); width: 100%; }
 #quali { display: flex; flex-direction: column; }
 .quale { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .quale input { width: 24px; height: 24px; accent-color: var(--accento); }
@@ -77,6 +77,13 @@ select { flex: 1; min-width: 0; min-height: 48px; padding: 0 10px; font: 600 19p
 #comandi .campo { flex: 1.3; }
 #bpm { flex: 1; padding: 0 4px; border-color: transparent; background: none; white-space: nowrap; }
 #accompagna { font-size: 22px; min-height: 54px; }
+#esporta { border-color: var(--ciano); color: var(--ciano); }
+#file-audio[open] { display: flex; flex-direction: column; gap: 10px; }
+#file-audio .riga { align-items: center; }
+#file-volte { flex: 1; flex-wrap: nowrap; }
+#file-volte button { flex: 1; padding: 0; min-width: 0; }
+#file-stato { overflow-wrap: anywhere; }
+#file-stato:empty { display: none; }
 #crea[open] { display: flex; flex-direction: column; gap: 10px; }
 #crea { width: min(520px, calc(100vw - 16px)); max-height: 96dvh; padding: 14px; }
 #crea h3 { margin: 4px 0 0; font: 600 18px "Rajdhani", system-ui, sans-serif; color: var(--ciano); }

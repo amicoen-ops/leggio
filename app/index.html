@@ -31,6 +31,9 @@
     .stato { min-height: 1.4em; color: var(--ciano); }
     .stato.errore { color: var(--rosso); }
     .piccolo { font-size: 17px; opacity: .7; }
+    .ascolta { display: flex; flex-direction: column; gap: 4px; padding: 18px; border-radius: 16px; border: 2px solid var(--ciano);
+      background: var(--pannello); color: var(--testo); text-decoration: none; }
+    .ascolta strong { font: 600 26px "Oxanium", system-ui, sans-serif; color: var(--ciano); }
     #rivedi { align-self: flex-start; }
     .guida { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; padding: 16px; }
     .guida[hidden] { display: none; }
@@ -50,8 +53,12 @@
       <button id="tasto" class="primario" type="submit">Collegati</button>
       <p id="stato" class="stato" role="status" aria-live="polite"></p>
     </form>
+    <a class="ascolta" href="ascolta.html">
+      <strong>Ascolta e suona</strong>
+      <span>Il telefono sente la musica e ti dà gli accordi e il giro per ukulele, piano o basso. Funziona anche senza PC e senza internet.</span>
+    </a>
     <button id="rivedi" type="button">Guida</button>
-    <p class="piccolo">Se non scrivi la porta si usa 8000. Le canzoni restano sul PC: per suonare serve il PC acceso.</p>
+    <p class="piccolo">Se non scrivi la porta si usa 8000. Le canzoni restano sul PC: per aprirle serve il PC acceso.</p>
   </main>
   <div id="guida" class="guida" hidden role="dialog" aria-modal="true" aria-label="Guida">
     <div class="fumetto">

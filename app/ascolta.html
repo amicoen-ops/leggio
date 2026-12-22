@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14171c">
+  <title>Ascolta e suona · Leggio</title>
+  <link rel="icon" href="icona.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="ascolta/ascolta.css">
+</head>
+<body>
+  <header>
+    <a class="indietro" href="index.html" aria-label="Torna all'inizio">‹</a>
+    <div id="strumenti" class="scelta" role="group" aria-label="Strumento"></div>
+    <button id="doremi" type="button">Do-Re-Mi</button>
+  </header>
+  <main>
+    <section class="adesso-zona" aria-label="Accordo di adesso">
+      <div id="ora"></div>
+      <div id="poi"></div>
+    </section>
+    <section class="giro-zona">
+      <div class="riga"><h2 id="titolo-giro">Il giro</h2><span id="tonalita"></span></div>
+      <p id="attesa"></p>
+      <div id="giro"></div>
+      <div id="giri"></div>
+      <p id="storia" aria-label="Ultimi accordi sentiti"></p>
+    </section>
+  </main>
+  <p id="avviso" role="alert" hidden></p>
+  <footer>
+    <button id="tasto" class="primario" type="button">Ascolta</button>
+    <button id="nuova" type="button">Nuovo brano</button>
+    <div class="misura" aria-hidden="true"><div id="livello"></div></div>
+  </footer>
+  <script type="module">
+    import { avvia } from "./ascolta/pagina.js";
+    avvia();
+  </script>
+</body>
+</html>

@@ -29,3 +29,6 @@ node_modules/
 credentials.json
 token.json
 client_secret*.json
+
+# ONNX Runtime Web: lo copia «npm run prepara» da node_modules
+app/vendor/onnxruntime/

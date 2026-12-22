@@ -1,0 +1,88 @@
+@font-face { font-family: "Oxanium"; font-weight: 600; src: url(../fonts/oxanium-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Rajdhani"; font-weight: 400; src: url(../fonts/rajdhani-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Rajdhani"; font-weight: 600; src: url(../fonts/rajdhani-latin-600-normal.woff2) format("woff2"); }
+:root { --sfondo: #14171c; --pannello: #1c2027; --testo: #e8edf3; --accento: #ffd21e; --ciano: #33e1ff; --rosso: #ff6b6b; --bordo: #2c323c; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--sfondo); color: var(--testo); font: 400 19px/1.3 "Rajdhani", system-ui, sans-serif; }
+body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+p { margin: 0; }
+h2 { margin: 0; font: 600 20px "Oxanium", system-ui, sans-serif; color: var(--ciano); }
+button, .indietro { font: 600 19px "Rajdhani", system-ui, sans-serif; min-height: 48px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--bordo); background: var(--pannello); color: var(--testo); }
+button[aria-pressed="true"], button.primario { background: var(--accento); color: #14171c; border-color: var(--accento); }
+button.primario.attivo { background: var(--pannello); color: var(--rosso); border-color: var(--rosso); }
+button:disabled { opacity: .6; }
+
+header { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--bordo); }
+.indietro { display: grid; place-items: center; text-decoration: none; font-size: 28px; }
+.scelta { flex: 1; display: flex; }
+.scelta button { flex: 1; padding: 0 4px; border-radius: 0; margin-left: -1px; }
+.scelta button:first-child { border-radius: 12px 0 0 12px; margin: 0; }
+.scelta button:last-child { border-radius: 0 12px 12px 0; }
+#doremi { padding: 0 10px; white-space: nowrap; }
+
+main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 12px; }
+.adesso-zona { position: relative; background: var(--pannello); border-radius: 16px; padding: 10px 16px; min-height: 176px; display: grid; place-items: center; }
+#ora { width: 100%; display: flex; align-items: center; justify-content: center; gap: 20px; }
+#ora .nome { font: 600 64px/1 "Oxanium", system-ui, sans-serif; color: var(--accento); min-width: 2ch; text-align: center; }
+#ora svg { height: 150px; max-width: 55%; }
+#poi { position: absolute; left: 14px; bottom: 8px; display: flex; gap: 6px; align-items: baseline; }
+#poi strong { font: 600 26px "Oxanium", system-ui, sans-serif; color: var(--ciano); }
+.piccolo { opacity: .7; font-size: 16px; }
+.giro-zona { display: flex; flex-direction: column; gap: 10px; }
+.riga { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#tonalita, #storia, #attesa { opacity: .75; }
+#storia { font-size: 17px; min-height: 1.3em; }
+#giro { display: grid; grid-template-columns: repeat(var(--colonne, 4), minmax(0, 1fr)); gap: 8px; }
+.casella { background: var(--pannello); border: 2px solid var(--bordo); border-radius: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.casella .nome { font: 600 24px "Oxanium", system-ui, sans-serif; color: var(--accento); }
+.casella svg { width: 100%; max-height: 110px; }
+.casella.adesso { border-color: var(--ciano); background: #17343d; }
+.durata { display: flex; gap: 4px; min-height: 6px; }
+.durata i { width: 6px; height: 6px; border-radius: 50%; background: var(--testo); opacity: .6; }
+#giri { display: flex; flex-wrap: wrap; gap: 8px; }
+#giri:empty { display: none; }
+#giri button { min-height: 44px; font-size: 17px; }
+#giri .scelto { border-color: var(--ciano); }
+
+#avviso { margin: 0 12px 8px; padding: 10px 14px; border-radius: 12px; background: #3a1d1d; color: var(--rosso); }
+footer { position: relative; display: flex; gap: 10px; padding: 10px 12px 14px; border-top: 1px solid var(--bordo); }
+#tasto { flex: 1; font-size: 24px; min-height: 56px; }
+.misura { position: absolute; left: 0; right: 0; top: -1px; height: 3px; }
+#livello { height: 100%; background: var(--ciano); transform: scaleX(0); transform-origin: left; transition: transform .3s linear; }
+
+svg .corda, svg .traversa { stroke: #7d8794; stroke-width: 1.4; }
+svg .capotasto { stroke: var(--testo); stroke-width: 4; }
+svg .pallino { fill: var(--testo); }
+svg .vuota { fill: none; stroke: var(--testo); stroke-width: 1.6; }
+svg .pallino.forte { fill: var(--accento); }
+svg .vuota.forte { stroke: var(--accento); }
+svg .grado { font: 600 12px "Rajdhani", sans-serif; fill: #14171c; }
+svg .su-vuota { fill: var(--testo); }
+svg .scritta { font: 600 13px "Rajdhani", sans-serif; fill: var(--testo); }
+svg .bianco { fill: #e8edf3; stroke: #14171c; }
+svg .nero { fill: #14171c; stroke: #7d8794; }
+svg .accesa { fill: var(--ciano); }
+svg .forte { fill: var(--accento); }
+svg .vuota.forte { fill: none; }
+
+/* telefono in orizzontale: accordo a sinistra, giro a destra */
+@media (max-height: 500px) and (orientation: landscape) {
+  header, footer { padding: 6px 12px; }
+  main { flex-direction: row; padding: 8px 12px; overflow: hidden; }
+  .adesso-zona { flex: 0 0 34%; min-height: 0; }
+  #ora { flex-direction: column; gap: 6px; }
+  #ora .nome { font-size: 48px; }
+  #ora svg { height: 110px; max-width: 100%; }
+  #poi { left: auto; right: 14px; bottom: auto; top: 8px; }
+  .giro-zona { flex: 1; min-width: 0; overflow-y: auto; gap: 6px; }
+  #tasto { min-height: 48px; }
+}
+@media (min-width: 700px) and (min-height: 501px) {
+  .adesso-zona { min-height: 300px; }
+  #ora .nome { font-size: 130px; }
+  #ora svg { height: 250px; }
+  .casella .nome { font-size: 34px; }
+  .casella svg { max-height: 170px; }
+}

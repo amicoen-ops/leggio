@@ -2,15 +2,17 @@
   "name": "leggio-app",
   "private": true,
   "type": "module",
-  "description": "App Android di Leggio (Capacitor): apre la pagina del PC nella stessa rete Wi-Fi.",
+  "description": "App Android di Leggio (Capacitor): apre la pagina del PC nella stessa rete Wi-Fi e riconosce gli accordi dal microfono.",
   "scripts": {
-    "sync": "cap sync android"
+    "prepara": "node scripts/prepara-app.mjs",
+    "sync": "npm run prepara && cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
     "@capacitor/core": "^9.1.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.1"
+    "@capacitor/cli": "^9.1.1",
+    "onnxruntime-web": "1.31.1"
   }
 }

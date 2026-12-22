@@ -54,6 +54,7 @@ const PASSI = [
   ["1 · Accendi Leggio sul PC", "Sul PC avvia il programma Leggio. Nella finestra compare l'indirizzo, per esempio 192.168.1.20:8000, e un QR code."],
   ["2 · Stessa rete Wi-Fi", "Il telefono deve essere sulla stessa rete Wi-Fi del PC. La prima volta, su Windows, consenti l'accesso per le reti private quando lo chiede il firewall."],
   ["3 · Scrivi l'indirizzo", "Scrivi qui l'indirizzo che vedi sul PC e tocca «Collegati». L'app lo ricorda: le volte dopo basta toccare «Collegati»."],
+  ["Senza PC: Ascolta e suona", "Con «Ascolta e suona» il telefono sente la musica che c'è intorno e ti mostra gli accordi e il giro. Non servono né il PC né internet."],
 ];
 
 function avviaGuida(forza) {

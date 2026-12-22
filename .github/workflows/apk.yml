@@ -11,7 +11,7 @@ name: Compila APK
 on:
   push:
     branches: [main]
-    paths: ['app/**', 'android/**', 'capacitor.config.json', 'package.json', 'package-lock.json', '.github/workflows/apk.yml']
+    paths: ['app/**', 'android/**', 'scripts/**', 'capacitor.config.json', 'package.json', 'package-lock.json', '.github/workflows/apk.yml']
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Pagine dentro l'app
-        run: npx cap sync android
+        run: npm run sync
 
       - name: Chiave di firma
         env:

@@ -24,6 +24,33 @@
       <p id="attesa"></p>
       <div id="giro"></div>
       <div id="giri"></div>
+      <p id="cambio" role="status"></p>
+      <div id="trasporto" hidden>
+        <div class="comandi">
+          <div class="velocita" role="group" aria-label="Trasporto in semitoni">
+            <button id="giu" type="button" aria-label="Giù di un semitono">♭ −</button><span id="semitoni"></span><button id="su" type="button" aria-label="Su di un semitono">+ ♯</button>
+          </div>
+          <button id="facile" type="button">Facile</button>
+          <button id="originale" type="button">Originale</button>
+        </div>
+        <p id="nota-traspo" role="status"></p>
+      </div>
+      <button id="salva" type="button" hidden>Salva il giro</button>
+      <div id="comandi" class="comandi" hidden>
+        <div class="velocita" role="group" aria-label="Velocità">
+          <button id="piano" type="button" aria-label="Più lento">−</button><span id="bpm"></span><button id="veloce" type="button" aria-label="Più veloce">+</button>
+        </div>
+        <button id="suono" type="button">Accordi</button>
+        <button id="battito" type="button">Battito</button>
+      </div>
+      <div id="gestione" class="comandi" hidden>
+        <button id="rinomina" type="button">Cambia nome</button>
+        <button id="elimina" type="button">Elimina</button>
+      </div>
+      <div id="salvati" hidden>
+        <h2>I miei giri</h2>
+        <div id="elenco"></div>
+      </div>
       <p id="storia" aria-label="Ultimi accordi sentiti"></p>
     </section>
   </main>
@@ -33,6 +60,20 @@
     <button id="nuova" type="button">Nuovo brano</button>
     <div class="misura" aria-hidden="true"><div id="livello"></div></div>
   </footer>
+  <dialog id="finestra" aria-labelledby="titolo-finestra">
+    <form>
+      <h2 id="titolo-finestra"></h2>
+      <label for="nome-giro">Nome</label>
+      <input id="nome-giro" autocomplete="off" placeholder="Titolo della canzone">
+      <div id="quali"></div>
+      <p id="errore-nome" class="errore" role="alert"></p>
+      <div class="comandi"><button id="annulla" type="button">Annulla</button><button class="primario" type="submit">Salva</button></div>
+    </form>
+  </dialog>
+  <dialog id="conferma" aria-labelledby="domanda">
+    <p id="domanda"></p>
+    <div class="comandi"><button id="tieni" type="button">No</button><button id="elimina-si" class="pericolo" type="button">Elimina</button></div>
+  </dialog>
   <script type="module">
     import { avvia } from "./ascolta/pagina.js";
     avvia();

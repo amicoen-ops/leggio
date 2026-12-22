@@ -9,6 +9,9 @@ Nell'app Android, **Ascolta e suona** sente dal microfono la musica che c'è int
 - **gli altri giri** del brano (strofa, ritornello…), fino a 6: la pagina segue la musica, oppure si tocca un giro per tenerlo fermo;
 - la tonalità e gli ultimi accordi sentiti.
 
+- **i miei giri**: un giro si salva sul telefono con un nome e poi si suona da soli, a tempo;
+- **trasporto** in semitoni, su o giù, con il tasto **Facile** che cerca gli accordi più comodi.
+
 Gli accordi sono **sempre semplici**: solo maggiori e minori. Settime, sospese e simili diventano l'accordo semplice più vicino.
 
 Tutto si calcola sul telefono: **non servono né il PC né internet**, e l'audio non viene registrato né inviato.
@@ -22,7 +25,22 @@ Tutto si calcola sul telefono: **non servono né il PC né internet**, e l'audio
 
 Se si passa a un'altra app il microfono si spegne da solo. Strumento e Do-Re-Mi restano scelti anche le volte dopo.
 
+### Salvare un giro e suonarlo
+
+1. Con il giro sullo schermo toccare **Salva il giro** e scrivere un nome. Se i giri sono più d'uno (strofa, ritornello) si sceglie quali tenere.
+2. Il giro si apre pronto: **Suona** conta 4 e poi avanza da solo. I pallini sono i battiti di ogni accordo.
+3. **− / +** cambiano la velocità (e la ricordano); **Accordi** e **Battito** accendono o spengono l'accompagnamento e il metronomo. Con lo strumento **Basso** l'accompagnamento non suona il basso.
+4. Con più giri, toccandone uno mentre suona si passa a quello alla fine del giro in corso.
+5. **Chiudi** torna all'inizio, dove c'è l'elenco **I miei giri**. Lì si riaprono; dentro si cambia nome o si elimina.
+
+### Trasporto
+
+**♭ −** e **+ ♯** spostano tutto di un semitono (al massimo 6), mentre si ascolta o su un giro salvato, che ricorda il trasporto. **Facile** sceglie la tonalità più comoda per lo strumento scelto; **Originale** torna a quella del brano. Spostando verso il basso, con l'ukulele, il capotasto al tasto indicato fa andare d'accordo con il brano originale.
+
 ## Limiti
+
+- I giri salvati stanno solo nell'app: **disinstallandola si perdono**. Per aggiornare senza disinstallare serve la chiave di firma fissa (vedi [app-android.md](app-android.md), «Aggiornamenti e firma»).
+- La velocità di un giro salvato è stimata dalle durate sentite: può risultare la metà o il doppio, e nei brani in 3/4 i battiti possono essere sbagliati.
 
 - L'accordo arriva con circa mezzo secondo di ritardo: conviene suonare seguendo il giro.
 - Non è infallibile. Misura su 5 canzoni vere, con il microfono del telefono simulato (pochi bassi, eco, fruscio, volume basso) e confronto con gli accordi trovati da Leggio sul PC: accordo uguale nel 59-85% del tempo. Gli errori tipici sono accordi parenti (La♭m e Si) e, nel blues e nel rock con molte settime, maggiore e minore scambiati.
@@ -39,6 +57,8 @@ Se si passa a un'altra app il microfono si spegne da solo. Strumento e Do-Re-Mi 
   - `spettro.js` CQT come librosa (144 bande, passo 2048/22050 s) su audio a ~6 kHz, con il livello medio riportato a un valore fisso: senza, a volume basso la rete sbaglia quasi tutto;
   - `giro.js` linea del tempo (90 s), periodo per autosomiglianza delle probabilità, media delle ultime ripetizioni, accordi con Viterbi ad anello;
   - `armonia.js` nomi, tonalità, posizioni sugli strumenti; `disegni.js` SVG;
+  - `salvati.js` giri in `localStorage` (`leggio.ascolta.salvati`), da secondi a battiti; si salvano gli accordi sentiti, il trasporto è a parte;
+  - `suonatore.js` accompagnamento sintetico (WebAudio), a tempo sull'orologio dell'audio;
   - `accordi.onnx` rete BTC con 25 classi (7 MB, pesi a 16 bit), ingresso `cqt` 1×108×144, uscita `prob` 1×108×25.
 - ONNX Runtime Web si copia in `app/vendor/onnxruntime/` con `npm run prepara` (lo fa anche `npm run sync` e il workflow «Compila APK»).
 - Il microfono richiede una pagina sicura: `http://localhost` dell'app lo è. Permessi in `AndroidManifest.xml`: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`.

@@ -32,7 +32,7 @@ Se compare «Non trovo Leggio a questo indirizzo»: il programma è acceso sul P
 
 Ogni push su `main` che tocca l'app compila un APK nuovo (workflow «Compila APK», `.github/workflows/apk.yml`) e lo pubblica in una Release **«Leggio Android 0.1.N»** (pre-release). La versione è `0.1.<numero della compilazione>`.
 
-- **Senza il secret `KEYSTORE_PASSWORD`** l'APK è firmato con una chiave di prova diversa a ogni compilazione: funziona, ma **per aggiornarlo bisogna prima disinstallare** la versione vecchia (si perde solo l'indirizzo salvato).
+- **Senza il secret `KEYSTORE_PASSWORD`** l'APK è firmato con una chiave di prova diversa a ogni compilazione: funziona, ma **per aggiornarlo bisogna prima disinstallare** la versione vecchia (si perdono l'indirizzo salvato e i giri di «Ascolta e suona»).
 - **Con il secret** la chiave è sempre la stessa e gli aggiornamenti si installano sopra. Per attivarlo: su GitHub, repository `amicoen-ops/leggio` › *Settings* › *Secrets and variables* › *Actions* › *New repository secret*, nome `KEYSTORE_PASSWORD`, una password lunga a scelta (da conservare). Alla compilazione successiva il workflow crea la chiave, la cifra con quella password in `keystore/leggio.keystore.enc` e la salva su `main`; da lì in poi la usa sempre. Dopo il passaggio alla chiave fissa serve un'ultima disinstallazione.
 
 ## Parte tecnica

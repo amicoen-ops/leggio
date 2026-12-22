@@ -46,6 +46,31 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 #giri button { min-height: 44px; font-size: 17px; }
 #giri .scelto { border-color: var(--ciano); }
 
+#nota-traspo { opacity: .8; font-size: 17px; margin-top: 6px; }
+#nota-traspo:empty { display: none; }
+.comandi button { padding: 0 10px; }
+#cambio { color: var(--ciano); }
+#cambio:empty, #storia:empty { display: none; }
+#salva { border-color: var(--ciano); color: var(--ciano); }
+.comandi { display: flex; flex-wrap: wrap; gap: 8px; }
+.comandi > * { flex: 1; }
+.velocita { flex: 1.6; display: flex; align-items: center; gap: 6px; }
+.velocita span { flex: 1; text-align: center; white-space: nowrap; font-weight: 600; }
+#salvati, #elenco { display: flex; flex-direction: column; gap: 8px; }
+.voce { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 64px; padding: 8px 16px; text-align: left; overflow-wrap: anywhere; }
+.voce strong { font-size: 21px; }
+#titolo-giro { min-width: 0; overflow-wrap: anywhere; }
+#tonalita { white-space: nowrap; }
+#elimina, .pericolo, .errore { color: var(--rosso); }
+dialog { width: min(420px, calc(100vw - 32px)); max-height: 90dvh; overflow: auto; background: var(--pannello); color: var(--testo); border: 2px solid var(--ciano); border-radius: 16px; padding: 18px; }
+dialog::backdrop { background: #000b; }
+dialog form { display: flex; flex-direction: column; gap: 10px; }
+dialog p + .comandi { margin-top: 14px; }
+#nome-giro { font: 600 22px "Rajdhani", system-ui, sans-serif; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--bordo); background: var(--sfondo); color: var(--testo); width: 100%; }
+#quali { display: flex; flex-direction: column; }
+.quale { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.quale input { width: 24px; height: 24px; accent-color: var(--accento); }
+
 #avviso { margin: 0 12px 8px; padding: 10px 14px; border-radius: 12px; background: #3a1d1d; color: var(--rosso); }
 footer { position: relative; display: flex; gap: 10px; padding: 10px 12px 14px; border-top: 1px solid var(--bordo); }
 #tasto { flex: 1; font-size: 24px; min-height: 56px; }

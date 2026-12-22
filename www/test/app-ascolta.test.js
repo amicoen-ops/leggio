@@ -141,3 +141,86 @@ test("spettro: il livello del microfono non cambia l'ingresso della rete; dopo u
   for (let i = 0; i < 48 * 30; i++) s.aggiungi(new Float32Array(1000));
   assert.ok(s.finestra().piene < RIGHE); // 30 s senza analisi: si riparte dal presente
 });
+
+// --- giri salvati
+
+import { inBattiti, Salvati } from "../../app/ascolta/salvati.js";
+import { Percorso } from "../../app/ascolta/suonatore.js";
+
+const sentito = (...x) => ({ accordi: x.map(([accordo, durata]) => ({ accordo, durata })), periodo: x.reduce((t, [, d]) => t + d, 0), inizio: 0 });
+const memoria = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+const esempio = (nome, quando = 1) => ({ nome, quando, tonalita: null, bpm: 100, giri: [[{ accordo: C, battiti: 4 }, { accordo: G, battiti: 4 }]] });
+
+test("dai secondi ai battiti: misure imprecise, battute intere", () => {
+  const a = inBattiti(sentito([C, 1.95], [G, 2.05], [Am, 1.9], [F, 2.1])); // 120 al minuto
+  assert.equal(a.bpm, 120);
+  assert.deepEqual(a.accordi.map((s) => s.battiti), [4, 4, 4, 4]);
+  // Sim 3,8 s, Mim 1,9 s, Fa♯m 1,9 s a circa 126
+  const b = inBattiti(sentito([23, 4.0], [Em, 1.7], [18, 1.9]));
+  assert.deepEqual(b.accordi.map((s) => s.battiti), [8, 4, 4]);
+  // nessun accordo sparisce, il totale torna
+  const c = inBattiti(sentito([C, 0.5], [G, 7.5]));
+  assert.ok(c.accordi.every((s) => s.battiti >= 1));
+  assert.ok(Math.abs(c.accordi.reduce((t, s) => t + s.battiti, 0) * 60 / c.bpm - 8) < 0.2);
+});
+
+test("salvati: salva, sostituisce, rinomina, elimina", () => {
+  const m = memoria(), s = new Salvati(m);
+  assert.deepEqual(s.elenco(), []);
+  s.salva(esempio("  La   mia  ", 1)); s.salva(esempio("Seconda", 2));
+  assert.deepEqual(new Salvati(m).elenco().map((b) => b.nome), ["Seconda", "La mia"]);
+  s.salva({ ...esempio("la MIA", 3), bpm: 80 });
+  assert.equal(s.elenco().length, 2);
+  assert.equal(s.trova("La mia").bpm, 80);
+  assert.throws(() => s.rinomina("Seconda", "La mia"), /già/);
+  s.rinomina("Seconda", "seconda!");
+  assert.throws(() => s.salva(esempio("   ")), /nome/);
+  s.elimina("La mia");
+  assert.deepEqual(s.elenco().map((b) => b.nome), ["seconda!"]);
+});
+
+test("salvati: memoria piena dà errore, dati rovinati si saltano", () => {
+  const piena = { getItem: () => null, setItem: () => { throw new Error("quota"); } };
+  assert.throws(() => new Salvati(piena).salva(esempio("x")), /non ha salvato/);
+  const m = memoria();
+  m.setItem("leggio.ascolta.salvati", "{rotto");
+  assert.deepEqual(new Salvati(m).elenco(), []);
+  m.setItem("leggio.ascolta.salvati", JSON.stringify([null, { nome: "x" }, { ...esempio("y"), giri: [[{ accordo: 99, battiti: 1 }]] }, esempio("buono")]));
+  assert.deepEqual(new Salvati(m).elenco().map((b) => b.nome), ["buono"]);
+});
+
+test("percorso: conta 4, poi il giro; il cambio di giro aspetta la fine", () => {
+  const p = new Percorso([[{ accordo: C, battiti: 2 }, { accordo: G, battiti: 1 }], [{ accordo: F, battiti: 1 }]]);
+  assert.deepEqual([1, 2, 3, 4].map(() => p.avanza().indice), [-1, -1, -1, -1]);
+  assert.deepEqual([1, 2, 3, 4].map(() => p.avanza().accordo), [C, C, G, C]);
+  p.scegli(1);
+  assert.deepEqual([1, 2, 3, 4].map(() => p.avanza().accordo), [C, G, F, F]);
+});
+
+import { trasporta, trasportaTonalita, trasportoFacile } from "../../app/ascolta/armonia.js";
+
+test("trasporto: su e giù, maggiori e minori, nomi nella nuova tonalità", () => {
+  assert.equal(trasporta(C, -1), 11);
+  assert.equal(trasporta(Am, 3), 12); // Dom
+  assert.equal(trasporta(NESSUNO, 5), NESSUNO);
+  const t = trasportaTonalita({ tonica: 11, minore: true, relativa: 2 }, 2); // Sim -> Do♯m
+  assert.equal(nomeAccordo(trasporta(18, 2), t), "G♯m"); // Fa♯m -> Sol♯m
+  assert.equal(trasportaTonalita(null, 2), null);
+});
+
+test("trasporto facile: Mi♭m La♭m Re♭ con l'ukulele diventa comodo; Do Sol Lam Fa resta", () => {
+  for (const s of ["ukulele", "piano", "basso"]) {
+    const prima = [15, 20, 1], k = trasportoFacile(prima, s);
+    assert.ok(k !== 0 && Math.abs(k) <= 6, `${s} ${k}`);
+    assert.ok(prima.map((a) => trasporta(a, k) % 12).every((p) => [0, 2, 4, 5, 7, 9, 11].includes(p)), `${s}: accordi senza alterazioni`);
+  }
+  assert.equal(trasportoFacile([C, G, Am, F], "ukulele"), 0);
+  assert.equal(trasportoFacile([C, G, Am, F], "piano"), 0);
+});
+
+test("salvati: il trasporto si ricorda, uno fuori misura no", () => {
+  const s = new Salvati(memoria());
+  s.salva({ ...esempio("x"), traspo: -3 });
+  assert.equal(s.trova("x").traspo, -3);
+  assert.throws(() => s.salva({ ...esempio("y"), traspo: 40 }));
+});

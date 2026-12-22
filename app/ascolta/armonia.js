@@ -50,6 +50,37 @@ export function stimaTonalita(durate) {
   return { tonica: migliore.tonica, minore: migliore.minore, relativa: migliore.relativa };
 }
 
+// --- Trasporto
+
+export const TRASPO_MAX = 6;
+
+export const trasporta = (a, semitoni) => (a === NESSUNO || a === null || a === undefined ? a : mod12(radice(a) + semitoni) + (minore(a) ? 12 : 0));
+export const trasportaTonalita = (t, semitoni) => t && { ...t, tonica: mod12(t.tonica + semitoni), relativa: mod12(t.relativa + semitoni) };
+
+const NERI = new Set([1, 3, 6, 8, 10]);
+
+// Quanto è scomodo un accordo: 0 = facilissimo.
+export function difficolta(strumento, a) {
+  if (strumento === "piano") return noteAccordo(a).filter((n) => NERI.has(n)).length;
+  if (strumento === "basso") return (NERI.has(radice(a)) ? 2 : 0) + basso(a)[0].tasto * 0.2;
+  // ukulele: dita da mettere, tasti lontani, e il barré (Sib, Si…) pesa molto
+  const t = ukulele(a), premuti = t.filter(Boolean), min = Math.min(...t);
+  return premuti.length + 0.7 * Math.max(0, Math.max(...t) - 2) + (min > 0 ? 2 : 0);
+}
+
+// Trasporto con gli accordi più comodi. Parte dagli accordi sentiti, non da quelli già
+// trasportati; a parità vince lo spostamento più piccolo, poi quello verso il basso
+// (con l'ukulele si recupera con il capotasto).
+export function trasportoFacile(accordi, strumento) {
+  let migliore = null;
+  for (let s = -TRASPO_MAX; s < TRASPO_MAX; s++) {
+    const d = accordi.map((a) => difficolta(strumento, trasporta(a, s)));
+    const voto = d.reduce((x, y) => x + y, 0) / d.length + 0.5 * Math.max(...d) + 0.03 * Math.abs(s) + (s > 0 ? 0.01 : 0);
+    if (!migliore || voto < migliore.voto - 1e-9) migliore = { voto, s };
+  }
+  return migliore ? migliore.s : 0;
+}
+
 // --- Come si suonano
 
 const CORDE_UKULELE = [7, 0, 4, 9]; // G C E A

@@ -103,12 +103,73 @@ def test_ascolta_trova_accordi_e_giro(sito, tmp_path):
         pg.set_viewport_size({"width": 1180, "height": 820})
         pg.screenshot(path=foto / "tablet.png")
 
+        # si salva con un nome (senza rete), si riapre e si suona da soli
+        pg.set_viewport_size({"width": 390, "height": 844})
+        pg.click("#doremi")
+        pg.click("button[data-strumento=ukulele]")
+        # trasporto mentre ascolta: cambiano nomi e disegni, l'accordo acceso continua a seguire
+        for _ in range(2):
+            pg.click("#su")
+        assert pg.evaluate(nomi) == ["D", "A", "Bm", "G"] and pg.inner_text("#tonalita") == "Tonalità: D"
+        assert "da solo" in pg.inner_text("#nota-traspo")
+        pg.wait_for_timeout(1500)
+        assert pg.evaluate("document.querySelector('#ora .nome').textContent === document.querySelector('.casella.adesso .nome').textContent")
+        pg.click("#facile")
+        assert pg.evaluate(nomi) == ["C", "G", "Am", "F"]
+        pg.click("#salva")
+        pg.click("#finestra button[type=submit]")
+        assert "nome" in pg.inner_text("#errore-nome")
+        pg.fill("#nome-giro", "Prova <b>mia</b>")
+        pg.screenshot(path=foto / "salva.png")
+        pg.click("#finestra button[type=submit]")
+        assert pg.inner_text("#titolo-giro") == "Prova <b>mia</b>" and pg.inner_text("#tasto") == "Suona"
+        assert pg.inner_text("#bpm") == "120 bpm"
+        assert pg.locator("#giro .casella").first.locator(".durata i").count() == 4
+        pg.click("#tasto")
+        pg.wait_for_function("document.querySelector('#ora .nome').textContent === '3'", timeout=4000)
+        sentiti = []
+        for _ in range(48):
+            pg.wait_for_timeout(200)
+            a = pg.evaluate("document.querySelector('.casella.adesso .nome')?.textContent")
+            if a and (not sentiti or sentiti[-1] != a):
+                sentiti.append(a)
+        assert sentiti[:4] == ["C", "G", "Am", "F"], sentiti
+        pg.click("#piano")
+        assert pg.inner_text("#bpm") == "116 bpm"
+        pg.click("#giu")
+        pg.click("#giu")
+        assert pg.evaluate(nomi) == ["B♭", "F", "Gm", "E♭"]
+        assert "capotasto al tasto 2" in pg.inner_text("#nota-traspo")
+        pg.screenshot(path=foto / "suona.png")
+        pg.set_viewport_size({"width": 844, "height": 390})
+        pg.screenshot(path=foto / "suona-orizzontale.png")
+        pg.set_viewport_size({"width": 390, "height": 844})
+        pg.click("#tasto")
+        pg.click("#nuova")
+        pg.screenshot(path=foto / "elenco.png")
+        # c'è ancora dopo aver chiuso e riaperto la pagina
+        cx.set_offline(False)
+        pg.reload()
+        pg.click("#elenco .voce")
+        assert pg.inner_text("#bpm") == "116 bpm"
+        assert pg.evaluate(nomi) == ["B♭", "F", "Gm", "E♭"]  # il trasporto è salvato
+        pg.click("#originale")
+        assert pg.evaluate(nomi) == ["C", "G", "Am", "F"]
+        pg.click("#rinomina")
+        pg.fill("#nome-giro", "Altro nome")
+        pg.click("#finestra button[type=submit]")
+        assert pg.inner_text("#titolo-giro") == "Altro nome"
+        pg.click("#elimina")
+        pg.click("#elimina-si")
+        assert pg.locator("#elenco .voce").count() == 0
+
         # da fermi il giro resta; «Nuovo brano» lo toglie; si può riascoltare
+        pg.click("#tasto")
+        pg.wait_for_function(f"{nomi}.length === 4", timeout=45000)
         pg.click("#tasto")
         assert pg.inner_text("#tasto") == "Ascolta" and len(pg.evaluate(nomi)) == 4
         pg.click("#nuova")
         assert pg.evaluate(nomi) == []
-        cx.set_offline(False)
         pg.click("#tasto")
         pg.wait_for_function("document.querySelector('#ora .nome').textContent !== '—'", timeout=20000)
         assert errori == []

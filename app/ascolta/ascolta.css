@@ -71,6 +71,26 @@ dialog p + .comandi { margin-top: 14px; }
 .quale { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .quale input { width: 24px; height: 24px; accent-color: var(--accento); }
 
+.campo { display: flex; align-items: center; gap: 8px; min-width: 0; }
+select { flex: 1; min-width: 0; min-height: 48px; padding: 0 10px; font: 600 19px "Rajdhani", system-ui, sans-serif; border-radius: 12px; border: 1px solid var(--bordo); background: var(--pannello); color: var(--testo); }
+#comandi .velocita { flex: 1; }
+#comandi .campo { flex: 1.3; }
+#band button { padding: 0 4px; }
+#volumi summary { min-height: 40px; display: flex; align-items: center; color: var(--ciano); font-weight: 600; }
+#volumi label { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+#volumi input { flex: 1; accent-color: var(--accento); max-width: 70%; margin-left: auto; }
+#suoni { width: 100vw; max-width: 760px; height: 100dvh; max-height: 100dvh; padding: 12px; border-width: 0; border-radius: 0; background: var(--sfondo); }
+#suoni[open] { display: flex; flex-direction: column; gap: 10px; }
+#suoni .riga { align-items: center; }
+#schede { flex: none; }
+#carica-loop button { width: 100%; border-color: var(--ciano); color: var(--ciano); }
+#stato-suoni:empty { display: none; }
+#lista-suoni { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.suono { background: var(--pannello); border: 1px solid var(--bordo); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.testi { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.testi strong { font-size: 21px; }
+.fonte { opacity: .5; }
+
 #avviso { margin: 0 12px 8px; padding: 10px 14px; border-radius: 12px; background: #3a1d1d; color: var(--rosso); }
 footer { position: relative; display: flex; gap: 10px; padding: 10px 12px 14px; border-top: 1px solid var(--bordo); }
 #tasto { flex: 1; font-size: 24px; min-height: 56px; }
@@ -103,6 +123,8 @@ svg .vuota.forte { fill: none; }
   #poi { left: auto; right: 14px; bottom: auto; top: 8px; }
   .giro-zona { flex: 1; min-width: 0; overflow-y: auto; gap: 6px; }
   #tasto { min-height: 48px; }
+  #suoni { overflow-y: auto; }
+  #lista-suoni { overflow: visible; flex: none; }
 }
 @media (min-width: 700px) and (min-height: 501px) {
   .adesso-zona { min-height: 300px; }

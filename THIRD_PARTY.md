@@ -51,6 +51,21 @@ repository: stanno in `pc/modelli/` (ignorata da git); URL e sha256 sono in
 | yt-dlp-ejs (portato da `yt-dlp[default]`) | componente JavaScript che yt-dlp usa per YouTube | Unlicense, MIT e ISC |
 | deno (pacchetto pip con l'eseguibile) | runtime JavaScript per yt-dlp-ejs | MIT |
 
+## Suoni della band e catalogo dei loop (app Android)
+
+Tutti in pubblico dominio (CC0 1.0). Pronti in `app/ascolta/suoni/` e `catalogo/`,
+rifatti da `scripts/prepara-suoni.py` e `scripts/prepara-catalogo.py`.
+
+| Raccolta | Uso | Licenza |
+|---|---|---|
+| Virtuosity Drums (sfzinstruments/virtuosity_drums) | batteria e percussioni, loop suonati con quei colpi | CC0 1.0 |
+| Growlybass, Meatbass (Karoryfer Lecolds) | basso elettrico, contrabbasso | CC0 1.0 |
+| Black And Green Guitars (Karoryfer Lecolds) | chitarre | CC0 1.0 |
+| VSCO 2 Community Edition (sgossner/VSCO-2-CE) | pianoforte verticale | CC0 1.0 |
+| campioni di Sonic Pi, da freesound.org | 9 loop; esclusi i loop «amen», di origine dubbia | CC0 1.0 |
+
+I loop caricati dal telefono restano sul telefono e non passano mai dal repository.
+
 ## Testi delle canzoni (LRCLIB)
 
 Il testo sincronizzato si cerca su [LRCLIB](https://lrclib.net), un archivio pubblico

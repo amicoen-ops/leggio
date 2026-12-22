@@ -32,3 +32,5 @@ client_secret*.json
 
 # ONNX Runtime Web: lo copia «npm run prepara» da node_modules
 app/vendor/onnxruntime/
+# anche SoundTouch, da www/vendor
+app/vendor/soundtouch/

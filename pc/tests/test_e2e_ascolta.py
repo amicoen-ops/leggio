@@ -125,6 +125,7 @@ def test_ascolta_trova_accordi_e_giro(sito, tmp_path):
         assert pg.inner_text("#titolo-giro") == "Prova <b>mia</b>" and pg.inner_text("#tasto") == "Suona"
         assert pg.inner_text("#bpm") == "120 bpm"
         assert pg.locator("#giro .casella").first.locator(".durata i").count() == 4
+        cx.set_offline(False)  # i suoni della band sono dentro l'app: qui li dà il server di prova
         pg.click("#tasto")
         pg.wait_for_function("document.querySelector('#ora .nome').textContent === '3'", timeout=4000)
         sentiti = []

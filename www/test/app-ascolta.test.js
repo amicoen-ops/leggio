@@ -242,3 +242,60 @@ test("giri: il pezzo riconosciuto all'inizio sparisce quando arriva il giro inte
   for (let i = 0; i < 2; i++) altri.aggiungi(sentito([9, 2], [18, 2], [2, 2], [4, 2]));
   assert.equal(altri.lista.length, 2);
 });
+
+import { eventi, notaBasso, plettrata, STILI } from "../../app/ascolta/banda.js";
+import { voceValida } from "../../app/ascolta/magazzino.js";
+
+test("stili: ogni riga dura una battuta", () => {
+  for (const [id, s] of Object.entries(STILI)) {
+    const n = s.misura * s.passi;
+    for (const [r, v] of Object.entries({ ...s.A, ...s.B, basso: s.basso, chitarra: s.chitarra })) assert.ok(v.length === n || v === "", `${id} ${r} ${v.length}`);
+    for (const r of [s.basso, s.chitarra]) assert.equal(r.length, n, id);
+  }
+});
+
+test("band: basso sulla fondamentale a ogni accordo, note dell'accordo, tutto dentro il battito", () => {
+  for (const id of Object.keys(STILI)) {
+    const p = new Percorso([[{ accordo: C, battiti: 4 }, { accordo: Am, battiti: 2 }, { accordo: G, battiti: 1 }, { accordo: F, battiti: 1 }]]);
+    for (let i = 0; i < 4; i++) p.avanza();
+    let chitarre = 0;
+    for (let i = 0; i < 40; i++) {
+      const x = p.avanza(), e = eventi(id, x);
+      if (x.battito === 0) assert.equal(e.find((v) => v.parte === "basso" && v.quando === 0).midi, notaBasso(x.accordo), id);
+      for (const v of e) {
+        assert.ok(v.quando >= 0 && v.quando < 1 && v.forza > 0 && v.forza <= 1);
+        if (v.durata) assert.ok(v.quando + v.durata <= x.battiti - x.battito + 0.45, `${id}: non esce dall'accordo`);
+        if (v.parte === "chitarra") chitarre++;
+      }
+    }
+    assert.ok(chitarre >= 10, id);
+  }
+  assert.deepEqual([...new Set(plettrata(Am).map((n) => n % 12))].sort((a, b) => a - b), [0, 4, 9]);
+  assert.deepEqual([...new Set(plettrata(G).map((n) => n % 12))].sort((a, b) => a - b), [2, 7, 11]);
+});
+
+test("band: rullata prima del cambio di giro, piatto subito dopo, ritornello diverso", () => {
+  const g = [{ accordo: C, battiti: 4 }, { accordo: G, battiti: 4 }], p = new Percorso([g, g]);
+  for (let i = 0; i < 4; i++) p.avanza();
+  const suoni = (x) => eventi("pop", x).filter((v) => v.parte === "batteria").map((v) => v.suono);
+  const prima = Array.from({ length: 8 }, () => suoni(p.avanza()));
+  assert.ok(!prima.flat().includes("tombasso") && prima.flat().includes("chiuso"));
+  p.scegli(1);
+  assert.ok(Array.from({ length: 8 }, () => suoni(p.avanza())).slice(6).flat().includes("tombasso"));
+  const dopo = p.avanza();
+  assert.equal(dopo.giro, 1);
+  assert.ok(suoni(dopo).includes("crash") && suoni(dopo).includes("ride") && !suoni(dopo).includes("chiuso"));
+});
+
+test("catalogo: tutte le voci sono valide e i file sono quelli", async () => {
+  const { readFileSync } = await import("node:fs"), { createHash } = await import("node:crypto");
+  const qui = new URL("../../catalogo/", import.meta.url), { voci } = JSON.parse(readFileSync(new URL("elenco.json", qui)));
+  assert.ok(voci.length >= 20 && new Set(voci.map((v) => v.id)).size === voci.length);
+  for (const v of voci) {
+    assert.ok(voceValida(v), v.id);
+    const d = readFileSync(new URL(v.file, qui));
+    assert.equal(d.length, v.byte); assert.equal(createHash("sha256").update(d).digest("hex"), v.sha256);
+    assert.match(v.fonte, /CC0/);
+  }
+  assert.ok(!voceValida({ ...voci[0], file: "../x.ogg" }) && !voceValida({ ...voci[0], bpm: "100" }) && !voceValida(null));
+});

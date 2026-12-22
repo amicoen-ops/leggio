@@ -1,9 +1,12 @@
 // Schermata «Ascolta e suona»: microfono, accordo di adesso, giro, giri salvati.
 import { NESSUNO, nomeAccordo, TRASPO_MAX, trasporta, trasportaTonalita, trasportoFacile } from "./armonia.js";
+import { STILE_BASE, STILI } from "./banda.js";
 import { disegno, STRUMENTI } from "./disegni.js";
 import { posizioneNelGiro } from "./giro.js";
+import { tutte } from "./magazzino.js";
+import { apriMenu, preparaMenu, silenzio } from "./menu-suoni.js";
 import { inBattiti, limitaBpm, NOME_MAX, pallini, Salvati } from "./salvati.js";
-import { Suonatore } from "./suonatore.js";
+import { preparaLoop, Suonatore } from "./suonatore.js";
 
 const leggi = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const ricorda = (k, v) => { try { localStorage.setItem(k, v); } catch { /* niente memoria */ } };
@@ -17,7 +20,15 @@ let fissato = -1;       // giro scelto a mano (-1: segue la musica)
 let traspo = 0;         // semitoni su (+) o giù (−) rispetto a quello che si sente
 let brano = null;       // giro salvato aperto (null: si ascolta dal microfono)
 let suonatore = null;   // quando il brano aperto sta suonando
-let suoni = { accordi: leggi("leggio.ascolta.suono", "1") === "1", battito: leggi("leggio.ascolta.battito", "1") === "1" };
+const PARTI = ["batteria", "basso", "chitarra"];
+let banda = { parti: { batteria: true, basso: true, chitarra: true }, battito: false, volumi: { batteria: 0.8, basso: 0.8, chitarra: 0.8, loop: 0.7 }, strumenti: {} };
+try {
+  const b = JSON.parse(leggi("leggio.ascolta.banda", "{}"));
+  for (const x of PARTI) { if (typeof b.parti?.[x] === "boolean") banda.parti[x] = b.parti[x]; if (typeof b.strumenti?.[x] === "string") banda.strumenti[x] = b.strumenti[x]; }
+  for (const x of Object.keys(banda.volumi)) if (b.volumi?.[x] >= 0 && b.volumi[x] <= 1) banda.volumi[x] = b.volumi[x];
+  if (typeof b.battito === "boolean") banda.battito = b.battito;
+} catch { /* impostazioni rovinate: quelle base */ }
+let magazzino = [];     // loop e strumenti scaricati
 const salvati = new Salvati();
 let lavoratore = null, pronto = null, audio = null, flusso = null, richiesta = 0;
 
@@ -104,8 +115,24 @@ function mostra() {
     : traspo < 0 && strumento === "ukulele" ? `Per suonare sopra il brano originale metti il capotasto al tasto ${-traspo}.`
       : "Tonalità diversa dal brano originale: per suonare da solo.";
   $("salva").hidden = !!brano || !giro;
-  $("comandi").hidden = $("gestione").hidden = !brano;
-  if (brano) $("bpm").textContent = `${brano.bpm} bpm`;
+  for (const id of ["comandi", "band", "riga-loop", "volumi", "gestione"]) $(id).hidden = !brano;
+  $("apri-suoni").hidden = !brano && !!(giro || audio);
+  if (brano) {
+    $("bpm").textContent = `${brano.bpm} bpm`;
+    $("stile").value = STILI[brano.stile] ? brano.stile : STILE_BASE;
+    const loop = magazzino.filter((v) => v.tipo === "loop");
+    seCambia("loop", JSON.stringify(loop.map((v) => [v.id, v.nome])), (n) => {
+      n.replaceChildren(new Option("Nessuno", ""), ...loop.map((v) => new Option(v.nome, v.id)), new Option("Scarica altri…", "altri"));
+    });
+    $("loop").value = loop.some((v) => v.id === brano.loop) ? brano.loop : "";
+    const io = strumento === "basso";
+    for (const b of $("band").querySelectorAll("[data-parte]")) {
+      const mio = io && b.dataset.parte === "basso";
+      b.disabled = mio; b.textContent = mio ? "Basso: tu" : { batteria: "Batteria", basso: "Basso", chitarra: "Chitarra" }[b.dataset.parte];
+      b.setAttribute("aria-pressed", String(!mio && banda.parti[b.dataset.parte]));
+    }
+    $("battito").setAttribute("aria-pressed", String(banda.battito));
+  }
   mostraSalvati(!brano && !giro && !audio);
   $("storia").textContent = stato.storia.map(nome).join("  ·  ");
   $("tonalita").textContent = stato.tonalita ? `Tonalità: ${nome(stato.tonalita.tonica + (stato.tonalita.minore ? 12 : 0))}` : "";
@@ -140,10 +167,10 @@ function chiudi() { fermaSuono(); brano = null; traspo = 0; stato = vuoto(); tas
 
 async function suona() {
   avviso("");
-  const s = new Suonatore(brano.giri, stato.attuale, { ...suoni, bpm: brano.bpm, traspo, senzaBasso: strumento === "basso" });
+  const s = new Suonatore(brano.giri, stato.attuale, { bpm: brano.bpm, traspo, stile: brano.stile, battito: banda.battito, volumi: banda.volumi, parti: partiMie(), strumenti: strumentiMiei(), loop: null });
   suonatore = s;
   tasto();
-  try { await s.avvia(); } catch (e) { fermaSuono(); avviso(`Il suono non parte: ${e.message}`); return; }
+  try { await rifaiLoop(); await s.avvia(); } catch (e) { if (suonatore === s) { fermaSuono(); avviso(`Il suono non parte: ${e.message}`); } return; }
   let prima = null;
   const segui = () => {
     if (suonatore !== s) return;
@@ -158,6 +185,48 @@ async function suona() {
   };
   requestAnimationFrame(segui);
 }
+
+// --- la band
+
+const partiMie = () => ({ ...banda.parti, basso: banda.parti.basso && strumento !== "basso" });
+const strumentiMiei = () => Object.fromEntries(["basso", "chitarra"].map((p) => [p, magazzino.find((v) => v.id === banda.strumenti[p])]));
+
+function cambiaBanda(nuovo) {
+  banda = { ...banda, ...nuovo };
+  ricorda("leggio.ascolta.banda", JSON.stringify(banda));
+  if (suonatore) { Object.assign(suonatore.opzioni, { battito: banda.battito, volumi: banda.volumi, parti: partiMie() }); suonatore.mescola(); }
+  mostra();
+}
+
+function cambiaBrano(nuovo) {
+  brano = { ...brano, ...nuovo };
+  try { salvati.salva(brano); } catch (e) { avviso(e.message); }
+  mostra();
+}
+
+// Il loop del brano alla velocità del brano; se intanto cambia ancora, vince l'ultima richiesta.
+let giroLoop = 0;
+async function rifaiLoop() {
+  const s = suonatore, mio = ++giroLoop;
+  if (!s || !brano) return;
+  const v = brano.loop && magazzino.find((x) => x.id === brano.loop);
+  if (!v) { s.opzioni.loop = null; return; }
+  try {
+    const l = await preparaLoop(v, brano.bpm);
+    if (mio === giroLoop && s === suonatore) s.opzioni.loop = l;
+  } catch (e) { if (mio === giroLoop) avviso(`Il loop non parte: ${e.message}`); }
+}
+
+const perMenu = {
+  puoiUsare: (v) => v.tipo === "strumento" || !!brano,
+  inUso: (v) => (v.tipo === "loop" ? brano?.loop === v.id : banda.strumenti[v.parte] === v.id),
+  usa(scelta, v) {
+    if (v.tipo === "loop") { cambiaBrano({ loop: scelta ? v.id : null }); rifaiLoop(); } else cambiaBanda({ strumenti: { ...banda.strumenti, [v.parte]: scelta ? v.id : undefined } });
+  },
+  cambiate(tutti) { magazzino = tutti; mostra(); },
+  zitto: () => { fermaSuono(); if (audio) ferma(); },
+};
+async function leggiMagazzino() { try { magazzino = await tutte(); mostra(); } catch { /* niente magazzino: resta la band di base */ } }
 
 function fermaSuono() {
   if (!suonatore) return;
@@ -183,11 +252,12 @@ function trasponi(semitoni) {
 // Conta tutti i giri del brano: la tonalità è una sola.
 function facile() { trasponi(trasportoFacile(stato.giri.flatMap((g) => g.accordi.map((s) => s.accordo)), strumento)); }
 
+let attesaLoop = 0;
 function velocita(d) {
   const nuovo = limitaBpm(brano.bpm + d);
   if (nuovo === brano.bpm) return;
   brano = { ...brano, bpm: nuovo };
-  if (suonatore) suonatore.opzioni.bpm = nuovo;
+  if (suonatore) { suonatore.opzioni.bpm = nuovo; clearTimeout(attesaLoop); attesaLoop = setTimeout(rifaiLoop, 400); }
   try { salvati.salva(brano); } catch (e) { avviso(e.message); }
   mostra();
 }
@@ -326,7 +396,7 @@ export function avvia() {
     b.type = "button"; b.dataset.strumento = id;
     b.onclick = () => {
       strumento = id; ricorda("leggio.ascolta.strumento", id);
-      if (suonatore) suonatore.opzioni.senzaBasso = id === "basso";
+      if (suonatore) { suonatore.opzioni.parti = partiMie(); suonatore.mescola(); }
       premi(); mostra();
     };
     scelta.append(b);
@@ -334,17 +404,23 @@ export function avvia() {
   const premi = () => {
     for (const b of scelta.children) b.setAttribute("aria-pressed", String(b.dataset.strumento === strumento));
     $("doremi").setAttribute("aria-pressed", String(doremi));
-    $("suono").setAttribute("aria-pressed", String(suoni.accordi));
-    $("battito").setAttribute("aria-pressed", String(suoni.battito));
   };
   $("doremi").onclick = () => { doremi = !doremi; ricorda("leggio.ascolta.doremi", doremi ? "1" : "0"); premi(); mostra(); };
-  for (const [id, quale, chiave] of [["suono", "accordi", "leggio.ascolta.suono"], ["battito", "battito", "leggio.ascolta.battito"]]) {
-    $(id).onclick = () => {
-      suoni = { ...suoni, [quale]: !suoni[quale] }; ricorda(chiave, suoni[quale] ? "1" : "0");
-      if (suonatore) Object.assign(suonatore.opzioni, suoni);
-      premi();
-    };
+  $("stile").append(...Object.entries(STILI).map(([id, x]) => new Option(x.nome, id)));
+  $("stile").onchange = (e) => { cambiaBrano({ stile: e.target.value }); if (suonatore) suonatore.opzioni.stile = e.target.value; };
+  $("loop").onchange = (e) => {
+    if (e.target.value === "altri") { mostra(); apriMenu(perMenu); return; }
+    cambiaBrano({ loop: e.target.value || null }); rifaiLoop();
+  };
+  for (const b of $("band").querySelectorAll("[data-parte]")) b.onclick = () => cambiaBanda({ parti: { ...banda.parti, [b.dataset.parte]: !banda.parti[b.dataset.parte] } });
+  $("battito").onclick = () => cambiaBanda({ battito: !banda.battito });
+  for (const v of $("volumi").querySelectorAll("input")) {
+    v.value = banda.volumi[v.dataset.volume];
+    v.oninput = () => cambiaBanda({ volumi: { ...banda.volumi, [v.dataset.volume]: Number(v.value) } });
   }
+  preparaMenu();
+  $("apri-suoni").onclick = () => apriMenu(perMenu);
+  leggiMagazzino();
   $("giu").onclick = () => trasponi(traspo - 1);
   $("su").onclick = () => trasponi(traspo + 1);
   $("facile").onclick = facile;
@@ -364,6 +440,6 @@ export function avvia() {
   $("nuova").onclick = () => { if (brano) { chiudi(); return; } lavoratore?.postMessage({ tipo: "azzera" }); stato = vuoto(); fissato = -1; traspo = 0; mostra(); };
   // con l'app in secondo piano il microfono si spegne (non mentre si avvia: la domanda
   // di Android sul permesso può far sembrare nascosta la pagina)
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) return; if (audio) ferma(); fermaSuono(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) return; if (audio) ferma(); fermaSuono(); silenzio(); });
   premi(); tasto(); mostra();
 }

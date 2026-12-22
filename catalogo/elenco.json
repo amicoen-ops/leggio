@@ -1,0 +1,498 @@
+{
+ "versione": 1,
+ "voci": [
+  {
+   "id": "lg-conga",
+   "tipo": "loop",
+   "nome": "Conga tumbao",
+   "descrizione": "conga e tumba, latino",
+   "bpm": 100,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/conga.ogg",
+   "byte": 43577,
+   "sha256": "ef989a464e00886fec9779f404731679c2e98b44f2311151c02b7dee25889432"
+  },
+  {
+   "id": "lg-bongo",
+   "tipo": "loop",
+   "nome": "Bongo martillo",
+   "descrizione": "bongo, latino leggero",
+   "bpm": 110,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/bongo.ogg",
+   "byte": 43425,
+   "sha256": "d14900ce4748c514328de6eea8cdb85a72e83518e97c3ec52397c90d19cdc905"
+  },
+  {
+   "id": "lg-shaker",
+   "tipo": "loop",
+   "nome": "Shaker",
+   "descrizione": "shaker in sedicesimi",
+   "bpm": 100,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/shaker.ogg",
+   "byte": 47164,
+   "sha256": "fa66581725b82b456349ed16e6251b8ad7b02d7bba25413dd2e5e42989716a41"
+  },
+  {
+   "id": "lg-tamburello",
+   "tipo": "loop",
+   "nome": "Tamburello",
+   "descrizione": "tamburello sul 2 e sul 4",
+   "bpm": 110,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/tamburello.ogg",
+   "byte": 43901,
+   "sha256": "2ef6d69bc66bfeab267adde5e52f08dd514fe86784ce94a9fb606357449a7ea9"
+  },
+  {
+   "id": "lg-clave",
+   "tipo": "loop",
+   "nome": "Clave son",
+   "descrizione": "clave 3-2 con cabasa",
+   "bpm": 100,
+   "battiti": 16,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/clave.ogg",
+   "byte": 94287,
+   "sha256": "ff6218cb0f874711e843140709c91295d7634296714fa99f366a63bb6ca3077b"
+  },
+  {
+   "id": "lg-agogo",
+   "tipo": "loop",
+   "nome": "Agogô samba",
+   "descrizione": "agogô e shaker, brasiliano",
+   "bpm": 100,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/agogo.ogg",
+   "byte": 48291,
+   "sha256": "7aa9f09d24525f2462082bf43159483902a59bb0e9f112aad0dcd7563ea0371f"
+  },
+  {
+   "id": "lg-cumbia",
+   "tipo": "loop",
+   "nome": "Güiro cumbia",
+   "descrizione": "güiro, campanaccio e conga",
+   "bpm": 95,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/cumbia.ogg",
+   "byte": 62337,
+   "sha256": "fcdbe9290baddcb66c0bdf89613511915fc0b1cb49bafd0b7b9cac49dc1d7f7d"
+  },
+  {
+   "id": "lg-hiphop",
+   "tipo": "loop",
+   "nome": "Hip hop lento",
+   "descrizione": "batteria acustica, 86 bpm",
+   "bpm": 86,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/hiphop.ogg",
+   "byte": 50709,
+   "sha256": "f28cd9df764c53ef5d659af328f02cf9d028d1dff1e75dd702a8c1876d0757a2"
+  },
+  {
+   "id": "lg-mezzotempo",
+   "tipo": "loop",
+   "nome": "Mezzo tempo",
+   "descrizione": "batteria larga, rock lento",
+   "bpm": 76,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/mezzotempo.ogg",
+   "byte": 54515,
+   "sha256": "85c70f452dd9ce7bae8fc876373e00dc0196ba4c11637ab525469f1869780f5c"
+  },
+  {
+   "id": "lg-treno",
+   "tipo": "loop",
+   "nome": "Treno country",
+   "descrizione": "rullante che corre",
+   "bpm": 112,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/treno.ogg",
+   "byte": 38846,
+   "sha256": "4cbb73ffbfa8d9a39453f8acb572725709136d248af4167e99334f205984df4c"
+  },
+  {
+   "id": "lg-tribale",
+   "tipo": "loop",
+   "nome": "Tom tribali",
+   "descrizione": "tom e cassa",
+   "bpm": 100,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/tribale.ogg",
+   "byte": 39668,
+   "sha256": "10f9e17d8bb1b9f58b918db6b9ca5601db815af40f6019ce143408149741487e"
+  },
+  {
+   "id": "lg-terzinato",
+   "tipo": "loop",
+   "nome": "Shuffle ride",
+   "descrizione": "piatto terzinato, blues",
+   "bpm": 100,
+   "battiti": 8,
+   "fonte": "Virtuosity Drums (CC0)",
+   "file": "loop/terzinato.ogg",
+   "byte": 45541,
+   "sha256": "5c57e6ac310c875853196d51529986a98b2a75e6cb81285761bf6a5e5d2b45e8"
+  },
+  {
+   "id": "sp-breakbeat",
+   "tipo": "loop",
+   "nome": "Breakbeat",
+   "descrizione": "batteria spezzata, veloce",
+   "bpm": 126.0,
+   "battiti": 16,
+   "fonte": "Sonic Pi / Freesound (CC0)",
+   "file": "loop/breakbeat.ogg",
+   "byte": 102441,
+   "sha256": "1b4a465b70d357f6f515cec1447255cb179321e821efdbbee327483401975231"
+  },
+  {
+   "id": "sp-compus",
+   "tipo": "loop",
+   "nome": "Compus",
+   "descrizione": "batteria elettronica",
+   "bpm": 148.0,
+   "battiti": 16,
+   "fonte": "Sonic Pi / Freesound (CC0)",
+   "file": "loop/compus.ogg",
+   "byte": 79252,
+   "sha256": "b4d5fba14710d7a56445db29175e560f1353333a5d3ad83a0b4474bb0825ab43"
+  },
+  {
+   "id": "sp-garzul",
+   "tipo": "loop",
+   "nome": "Garzul",
+   "descrizione": "ritmo elettronico con basso",
+   "bpm": 120.0,
+   "battiti": 16,
+   "fonte": "Sonic Pi / Freesound (CC0)",
+   "file": "loop/garzul.ogg",
+   "byte": 100575,
+   "sha256": "1545f5e5448d8e23969e924afa7125c2b66ea139e03d12a91eee5fa934e8537a"
+  },
+  {
+   "id": "sp-mika",
+   "tipo": "loop",
+   "nome": "Mika",
+   "descrizione": "ritmo elettronico",
+   "bpm": 120.0,
+   "battiti": 16,
+   "fonte": "Sonic Pi / Freesound (CC0)",
+   "file": "loop/mika.ogg",
+   "byte": 86378,
+   "sha256": "a1bf5333d9e4515b0a7019bef5ef50c255b57a144e1e12d1636cad6301ff3d0e"
+  },
+  {
+   "id": "sp-industrial",
+   "tipo": "loop",
+   "nome": "Industrial",
+   "descrizione": "ritmo duro e metallico",
+   "bpm": 135.79,
+   "battiti": 8,
+   "fonte": "Sonic Pi / Freesound (CC0)",
+   "file": "loop/industrial.ogg",
+   "byte": 53196,
+   "sha256": "74a8550ee410fa3d4fa878c5e3d06473665fd700394720a92f9ea693df9fa5ac"
+  },
+  {
+   "id": "sp-safari",
+   "tipo": "loop",
+   "nome": "Safari",
+   "descrizione": "percussioni",
+   "bpm": 119.92,
+   "battiti": 16,
+   "fonte": "Sonic Pi / Freesound (CC0)",
+   "file": "loop/safari.ogg",
+   "byte": 108530,
+   "sha256": "48d2f5388aba797279a10a0e452aa2974953ef1aed3fb69949886fb8dd3ff8fa"
+  },
+  {
+   "id": "sp-tabla",
+   "tipo": "loop",
+   "nome": "Tabla",
+   "descrizione": "percussioni indiane",
+   "bpm": 89.94,
+   "battiti": 16,
+   "fonte": "Sonic Pi / Freesound (CC0)",
+   "file": "loop/tabla.ogg",
+   "byte": 123564,
+   "sha256": "0a9f41676dc7f531238e336aaf386a4f76988d58b8732a06aafd7fd88ec955c3"
+  },
+  {
+   "id": "sp-electric",
+   "tipo": "loop",
+   "nome": "Electric",
+   "descrizione": "ritmo elettrico",
+   "bpm": 97.0,
+   "battiti": 4,
+   "fonte": "Sonic Pi / Freesound (CC0)",
+   "file": "loop/electric.ogg",
+   "byte": 60794,
+   "sha256": "1cdcf087a631a86daaee501d2e4ba556972aecd8877ef7f111592140a815e226"
+  },
+  {
+   "id": "sp-weirdo",
+   "tipo": "loop",
+   "nome": "Weirdo",
+   "descrizione": "ritmo strano",
+   "bpm": 97.0,
+   "battiti": 8,
+   "fonte": "Sonic Pi / Freesound (CC0)",
+   "file": "loop/weirdo.ogg",
+   "byte": 77891,
+   "sha256": "ecc330571f12c04655627eb081b8f58158312252fc23ff8aff54535cc69c14fa"
+  },
+  {
+   "id": "contrabbasso",
+   "tipo": "strumento",
+   "parte": "basso",
+   "nome": "Contrabbasso",
+   "descrizione": "pizzicato, per jazz e ballate",
+   "fonte": "Meatbass, Karoryfer (CC0)",
+   "pezzi": [
+    [
+     24,
+     0,
+     10009
+    ],
+    [
+     27,
+     10009,
+     14398
+    ],
+    [
+     30,
+     24407,
+     14670
+    ],
+    [
+     33,
+     39077,
+     13245
+    ],
+    [
+     36,
+     52322,
+     13928
+    ],
+    [
+     39,
+     66250,
+     13617
+    ],
+    [
+     42,
+     79867,
+     15542
+    ],
+    [
+     45,
+     95409,
+     15572
+    ]
+   ],
+   "anteprima": "strumenti/contrabbasso.ogg",
+   "file": "strumenti/contrabbasso.bin",
+   "byte": 110981,
+   "sha256": "9a755db7a79cc20177e1ecf8be5e1e95ece6c444ea804a3d7e81f8bca818949b"
+  },
+  {
+   "id": "chitarra-scura",
+   "tipo": "strumento",
+   "parte": "chitarra",
+   "nome": "Chitarra scura",
+   "descrizione": "Höfner semiacustica, jazz",
+   "fonte": "Black And Green Guitars, Karoryfer (CC0)",
+   "pezzi": [
+    [
+     40,
+     0,
+     21468
+    ],
+    [
+     43,
+     21468,
+     20329
+    ],
+    [
+     46,
+     41797,
+     21801
+    ],
+    [
+     49,
+     63598,
+     21236
+    ],
+    [
+     52,
+     84834,
+     22482
+    ],
+    [
+     55,
+     107316,
+     21443
+    ],
+    [
+     58,
+     128759,
+     20543
+    ],
+    [
+     61,
+     149302,
+     23261
+    ],
+    [
+     64,
+     172563,
+     24310
+    ],
+    [
+     67,
+     196873,
+     21971
+    ],
+    [
+     70,
+     218844,
+     20039
+    ]
+   ],
+   "anteprima": "strumenti/chitarra-scura.ogg",
+   "file": "strumenti/chitarra-scura.bin",
+   "byte": 238883,
+   "sha256": "611302345f5729484029e8d00c56332bee6bfa5589302a43b374858af862ef47"
+  },
+  {
+   "id": "chitarra-stoppata",
+   "tipo": "strumento",
+   "parte": "chitarra",
+   "nome": "Chitarra stoppata",
+   "descrizione": "note corte, funk e reggae",
+   "fonte": "Black And Green Guitars, Karoryfer (CC0)",
+   "pezzi": [
+    [
+     40,
+     0,
+     8005
+    ],
+    [
+     43,
+     8005,
+     8117
+    ],
+    [
+     46,
+     16122,
+     8378
+    ],
+    [
+     49,
+     24500,
+     8238
+    ],
+    [
+     52,
+     32738,
+     8313
+    ],
+    [
+     55,
+     41051,
+     8292
+    ],
+    [
+     58,
+     49343,
+     8200
+    ],
+    [
+     61,
+     57543,
+     7700
+    ],
+    [
+     64,
+     65243,
+     7893
+    ],
+    [
+     67,
+     73136,
+     8296
+    ],
+    [
+     70,
+     81432,
+     8511
+    ]
+   ],
+   "anteprima": "strumenti/chitarra-stoppata.ogg",
+   "file": "strumenti/chitarra-stoppata.bin",
+   "byte": 89943,
+   "sha256": "6d7d9204765ab7050be491478c5f541306a90c831c45a5d5ff89c3d5cefd61d5"
+  },
+  {
+   "id": "pianoforte",
+   "tipo": "strumento",
+   "parte": "chitarra",
+   "nome": "Pianoforte",
+   "descrizione": "pianoforte verticale al posto della chitarra",
+   "fonte": "VSCO 2 Community Edition (CC0)",
+   "pezzi": [
+    [
+     36,
+     0,
+     20673
+    ],
+    [
+     43,
+     20673,
+     22811
+    ],
+    [
+     48,
+     43484,
+     22555
+    ],
+    [
+     55,
+     66039,
+     23041
+    ],
+    [
+     60,
+     89080,
+     22364
+    ],
+    [
+     67,
+     111444,
+     24506
+    ],
+    [
+     72,
+     135950,
+     24902
+    ]
+   ],
+   "anteprima": "strumenti/pianoforte.ogg",
+   "file": "strumenti/pianoforte.bin",
+   "byte": 160852,
+   "sha256": "cc6f51924980834495b608b040d865920679affc717cbcec49ef621a8da764c0"
+  }
+ ]
+}

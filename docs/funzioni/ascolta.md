@@ -29,9 +29,25 @@ Se si passa a un'altra app il microfono si spegne da solo. Strumento e Do-Re-Mi 
 
 1. Con il giro sullo schermo toccare **Salva il giro** e scrivere un nome. Se i giri sono più d'uno (strofa, ritornello) si sceglie quali tenere.
 2. Il giro si apre pronto: **Suona** conta 4 e poi avanza da solo. I pallini sono i battiti di ogni accordo.
-3. **− / +** cambiano la velocità (e la ricordano); **Accordi** e **Battito** accendono o spengono l'accompagnamento e il metronomo. Con lo strumento **Basso** l'accompagnamento non suona il basso.
+3. **− / +** cambiano la velocità (e la ricordano); **Battito** accende il metronomo.
 4. Con più giri, toccandone uno mentre suona si passa a quello alla fine del giro in corso.
 5. **Chiudi** torna all'inizio, dove c'è l'elenco **I miei giri**. Lì si riaprono; dentro si cambia nome o si elimina.
+
+### La band
+
+Il giro salvato si suona con batteria, basso e chitarra, che seguono gli accordi (anche trasportati) come fa un pedale tipo Trio+.
+
+- **Stile**: Pop, Rock, Ballata, Acustico, Funk, Disco, Reggae, Bossa nova, Country, Blues shuffle, Swing, Valzer 3/4. Si cambia anche mentre suona e resta nel giro salvato.
+- **Batteria, Basso, Chitarra** si accendono e si spengono; **Volumi** li regola. Con lo strumento **Basso** il basso della band tace: lo suoni tu.
+- I giri pari (2, 4…) sono suonati da ritornello, più pieni. Prima di cambiare giro, e circa ogni 32 battiti, c'è una rullata.
+
+### Suoni e loop
+
+Il menu **Suoni e loop** elenca loop e strumenti: **Ascolta** li fa sentire, **Scarica** li tiene sul telefono, **Usa** li mette nel giro aperto (loop) o nella band (strumenti). Per l'elenco e per scaricare serve internet; quello che è scaricato funziona senza rete.
+
+**Carica un loop dal telefono** prende un file audio (fino a 90 secondi). Velocità e battiti si ricavano dal nome («90bpm») o dalla durata; se non tornano, **Battiti ÷2 / ×2**. **Tono** lo sposta di semitoni. Il file resta solo sul telefono.
+
+Il loop si adatta alla velocità del giro senza cambiare intonazione e parte sul battito.
 
 ### Trasporto
 
@@ -43,7 +59,10 @@ Di solito è lo stesso giro in un'altra tonalità: i siti di accordi trasportano
 
 ## Limiti
 
-- I giri salvati stanno solo nell'app: **disinstallandola si perdono**. Per aggiornare senza disinstallare serve la chiave di firma fissa (vedi [app-android.md](app-android.md), «Aggiornamenti e firma»).
+- Un loop con note (chitarra, tastiere) ha i suoi accordi: non segue quelli del giro. Quelli di percussioni vanno sempre bene.
+- Non c'è ancora la registrazione di quello che suoni (il «looper» del Trio+).
+
+- I giri salvati e i loop scaricati stanno solo nell'app: **disinstallandola si perdono**. Per aggiornare senza disinstallare serve la chiave di firma fissa (vedi [app-android.md](app-android.md), «Aggiornamenti e firma»).
 - La velocità di un giro salvato è stimata dalle durate sentite: può risultare la metà o il doppio, e nei brani in 3/4 i battiti possono essere sbagliati.
 
 - L'accordo arriva con circa mezzo secondo di ritardo: conviene suonare seguendo il giro.
@@ -62,7 +81,11 @@ Di solito è lo stesso giro in un'altra tonalità: i siti di accordi trasportano
   - `giro.js` linea del tempo (90 s), periodo per autosomiglianza delle probabilità, media delle ultime ripetizioni, accordi con Viterbi ad anello;
   - `armonia.js` nomi, tonalità, posizioni sugli strumenti; `disegni.js` SVG;
   - `salvati.js` giri in `localStorage` (`leggio.ascolta.salvati`), da secondi a battiti; si salvano gli accordi sentiti, il trasporto è a parte;
-  - `suonatore.js` accompagnamento sintetico (WebAudio), a tempo sull'orologio dell'audio;
+  - `suonatore.js` suona band, battito e loop (WebAudio), a tempo sull'orologio dell'audio;
+  - `banda.js` stili e note della band, battito per battito (senza audio);
+  - `suoni/` campioni della band (CC0), fatti da `scripts/prepara-suoni.py`;
+  - `tempo.js` mette a tempo i loop: ogni colpo si riprende dall'originale e va nel suo punto; i suoni senza colpi si stirano con SoundTouch;
+  - `magazzino.js`, `menu-suoni.js` catalogo e file sul telefono (IndexedDB `leggio-suoni`). Il catalogo è la cartella `catalogo/` su main, fatta da `scripts/prepara-catalogo.py`; ogni file si controlla con SHA-256;
   - `accordi.onnx` rete BTC con 25 classi (7 MB, pesi a 16 bit), ingresso `cqt` 1×108×144, uscita `prob` 1×108×25.
 - ONNX Runtime Web si copia in `app/vendor/onnxruntime/` con `npm run prepara` (lo fa anche `npm run sync` e il workflow «Compila APK»).
 - Il microfono richiede una pagina sicura: `http://localhost` dell'app lo è. Permessi in `AndroidManifest.xml`: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`.

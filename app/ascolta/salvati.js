@@ -1,6 +1,7 @@
 // Giri salvati sul telefono (localStorage), con un nome. Nessuna rete.
 //
-// Un brano salvato: {nome, quando, tonalita, bpm, traspo, giri: [[{accordo, battiti}, …], …]}.
+// Un brano salvato: {nome, quando, tonalita, bpm, traspo, stile, loop, giri: [[{accordo, battiti}, …], …]}.
+// `stile` è quello della band, `loop` l'id di un loop scaricato: se non ci sono più, si usa quello base.
 // Accordi e tonalità sono quelli sentiti; `traspo` (semitoni) si applica solo a video e suono.
 
 import { TRASPO_MAX } from "./armonia.js";
@@ -66,6 +67,7 @@ const intero = (x, da, a) => Number.isInteger(x) && x >= da && x <= a;
 function valido(b) {
   return !!b && typeof b.nome === "string" && !!pulisci(b.nome) && intero(b.bpm, BPM_MIN, BPM_MAX)
     && (b.traspo === undefined || intero(b.traspo, -TRASPO_MAX, TRASPO_MAX))
+    && [b.stile, b.loop].every((x) => x === undefined || x === null || (typeof x === "string" && x.length < 80))
     && Array.isArray(b.giri) && b.giri.length > 0
     && b.giri.every((g) => Array.isArray(g) && g.length > 0 && g.every((s) => s && intero(s.accordo, 0, 23) && intero(s.battiti, 1, 256)))
     && (b.tonalita === null || (b.tonalita && intero(b.tonalita.tonica, 0, 11) && intero(b.tonalita.relativa, 0, 11)));

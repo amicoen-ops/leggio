@@ -40,13 +40,29 @@
         <div class="velocita" role="group" aria-label="Velocità">
           <button id="piano" type="button" aria-label="Più lento">−</button><span id="bpm"></span><button id="veloce" type="button" aria-label="Più veloce">+</button>
         </div>
-        <button id="suono" type="button">Accordi</button>
+        <label class="campo">Stile <select id="stile"></select></label>
+      </div>
+      <div id="band" class="comandi" role="group" aria-label="La band" hidden>
+        <button data-parte="batteria" type="button">Batteria</button>
+        <button data-parte="basso" type="button">Basso</button>
+        <button data-parte="chitarra" type="button">Chitarra</button>
         <button id="battito" type="button">Battito</button>
       </div>
+      <div id="riga-loop" class="comandi" hidden>
+        <label class="campo">Loop <select id="loop"></select></label>
+      </div>
+      <details id="volumi" hidden>
+        <summary>Volumi</summary>
+        <label>Batteria <input type="range" data-volume="batteria" min="0" max="1" step="0.05"></label>
+        <label>Basso <input type="range" data-volume="basso" min="0" max="1" step="0.05"></label>
+        <label>Chitarra <input type="range" data-volume="chitarra" min="0" max="1" step="0.05"></label>
+        <label>Loop <input type="range" data-volume="loop" min="0" max="1" step="0.05"></label>
+      </details>
       <div id="gestione" class="comandi" hidden>
         <button id="rinomina" type="button">Cambia nome</button>
         <button id="elimina" type="button">Elimina</button>
       </div>
+      <button id="apri-suoni" type="button">Suoni e loop</button>
       <div id="salvati" hidden>
         <h2>I miei giri</h2>
         <div id="elenco"></div>
@@ -73,6 +89,15 @@
   <dialog id="conferma" aria-labelledby="domanda">
     <p id="domanda"></p>
     <div class="comandi"><button id="tieni" type="button">No</button><button id="elimina-si" class="pericolo" type="button">Elimina</button></div>
+  </dialog>
+  <dialog id="suoni" aria-labelledby="titolo-suoni">
+    <div class="riga"><h2 id="titolo-suoni">Suoni e loop</h2><button id="chiudi-suoni" type="button">Chiudi</button></div>
+    <div id="schede" class="scelta" role="group" aria-label="Che cosa">
+      <button data-scheda="loop" type="button">Loop</button><button data-scheda="strumento" type="button">Strumenti</button>
+    </div>
+    <div id="carica-loop"><button id="scegli-file" type="button">Carica un loop dal telefono</button><input id="file-loop" type="file" accept="audio/*" hidden></div>
+    <p id="stato-suoni" role="status"></p>
+    <ul id="lista-suoni"></ul>
   </dialog>
   <script type="module">
     import { avvia } from "./ascolta/pagina.js";
